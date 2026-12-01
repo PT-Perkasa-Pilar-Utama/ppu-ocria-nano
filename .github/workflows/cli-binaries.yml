@@ -129,7 +129,7 @@ jobs:
           path: binaries
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # ~150-190 MB raw compresses to ~50 MB; users download the archive, so
       # the archive is what gets attested, signed, and uploaded.

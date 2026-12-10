@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.21.2, Apache-2.0): public entry points.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.23.3, Apache-2.0): public entry points.
 
 export { defaultDecodeOptions } from "./decode.js";
 export type { DecodeOptions } from "./decode.js";
-export { processRaster } from "./features-raster.js";
+export { processRaster, rawRasterFromRgb } from "./features-raster.js";
 export type { PageImage } from "./features-raster.js";
 export type { Rules } from "./features.js";
 export { tableNetFromOnnx } from "./net-onnx.js";

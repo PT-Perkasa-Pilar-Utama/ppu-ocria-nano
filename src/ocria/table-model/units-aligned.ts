@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.21.2, Apache-2.0): split_aligned.
+// Port of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.23.3, Apache-2.0): split_aligned.
 
 import {
   asInt,
@@ -11,6 +11,7 @@ import {
   charCount,
 } from "../rust.js";
 import type { Unit, UnitWord } from "./units.js";
+import { TIGHT_GUTTER } from "./units.js";
 
 /** `rows` of a split: a row key (unit centre over the run's height, rounded) and its body cells. */
 type Row = [number, Unit[]];
@@ -58,11 +59,12 @@ function bodyRows(i: number, units: readonly Unit[], h: number, tol: number): Ro
 function foldedCuts(
   words: readonly UnitWord[],
   aligned: (a: number, b: number) => boolean,
-  gutter: (mid: number) => boolean
+  gutter: (mid: number, wordGap: number) => boolean
 ): number[] | null {
   const cuts: number[] = [0];
   for (let k = 1; k < words.length; k++) {
-    if (gutter((words[k - 1][1] + words[k][0]) / 2)) cuts.push(k);
+    const gap = words[k][0] - words[k - 1][1];
+    if (gutter((words[k - 1][1] + words[k][0]) / 2, gap)) cuts.push(k);
   }
   cuts.push(words.length);
   // pieces as consecutive cut pairs; fold unaligned pieces into an aligned merge
@@ -123,11 +125,13 @@ function alignedPieces(i: number, units: readonly Unit[]): Unit[] | null {
       mids.some((x) => Math.abs((l + r) / 2 - x) <= tol)
     );
   };
-  // no cell crosses mid, and every body row holding cells on both sides leaves a wide (2+ glyph
-  // heights) gap there, in two rows at least: a gutter runs down the table, while justified
-  // prose cut into pieces has its wide gaps strewn
-  const gutter = (mid: number): boolean => {
+  // no cell crosses mid, and every body row holding cells on both sides leaves a gutter
+  // (2+ glyph heights, or TIGHT_GUTTER+ when the header itself has a visible >=0.8h gap)
+  // in two rows at least: a gutter runs down the table, while justified prose cut into
+  // pieces has its wide gaps strewn
+  const gutter = (mid: number, wordGap: number): boolean => {
     if (cells.some((v) => v.bx[0] < mid && mid < v.bx[2])) return false;
+    const minBodyGap = wordGap >= 0.8 * h ? TIGHT_GUTTER * h : 2 * h;
     let spans = 0;
     for (const r of tab) {
       const left = r
@@ -137,7 +141,7 @@ function alignedPieces(i: number, units: readonly Unit[]): Unit[] | null {
         .filter((v) => v.bx[0] >= mid)
         .reduce((m, v) => Math.min(m, v.bx[0]), Infinity);
       if (Number.isFinite(left) && Number.isFinite(right)) {
-        if (right - left < 2 * h) return false;
+        if (right - left < minBodyGap) return false;
         spans += 1;
       }
     }

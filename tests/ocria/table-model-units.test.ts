@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// The pure parts of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.21.2): units
-// from characters. `pdf_units` reads the characters from PDFium; no golden records them, and
-// units.rs has no tests of its own, so these build characters by hand.
+// The pure parts of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.23.3): units
+// from characters. `pdf_units` reads the characters from PDFium; no golden records them, so
+// these build characters by hand, and port the one test units.rs has (`stacked_gutters_...`).
 
 import { describe, expect, test } from "bun:test";
 
@@ -11,7 +11,9 @@ import type { Box4, Ch, Unit } from "../../src/ocria/table-model/units.js";
 import { fromFrame, toFrame } from "../../src/ocria/table-model/units.js";
 import { decode, isNum } from "../../src/ocria/table-model/units-cut.js";
 import { flagLetterStacks } from "../../src/ocria/table-model/units-join.js";
+import { splitAligned } from "../../src/ocria/table-model/units-aligned.js";
 import { unitsFromChars } from "../../src/ocria/table-model/units-chars.js";
+import { splitStackedGutters } from "../../src/ocria/table-model/units-stacked.js";
 
 const H = 10;
 const W = 5;
@@ -211,5 +213,88 @@ describe("code units", () => {
       expect(isNum(t), t).toBe(true);
     for (const t of ["", "abc", "$", "12a", "1-", "10-20-30", "-", "%5", "٣"])
       expect(isNum(t), t).toBe(false);
+  });
+});
+
+describe("marks ride with the glyph before them", () => {
+  /** A mark box over the line: `x` from the left edge, its centre `up` above the line's centre. */
+  const mark = (c: string, x: number, up: number): Ch => ({
+    // SAFETY: one code point per mark.
+    c: [c.codePointAt(0) as number],
+    pb: [x, 5 - up - 3, x + W, 5 - up + 3],
+    size: H,
+    bold: null,
+  });
+
+  test("a raised apostrophe stays in its word, and the letter after it too", () => {
+    const chars = [...line("Treasurer", 0), mark("'", 45, 9), ...line("s", 50)];
+    expect(texts(unitsFromChars(chars, 200, 100))).toEqual(["Treasurer's"]);
+  });
+
+  test("a combining mark over a letter stays with it", () => {
+    const chars = [...line("cafe", 0), mark("\u0301", 15, 9), ...line("x", 20)];
+    expect(texts(unitsFromChars(chars, 200, 100))).toEqual(["cafe\u0301x"]);
+  });
+
+  test("a raised glyph that is no mark still starts another run", () => {
+    const chars = [...line("ab", 0), ...line("c", 10, -40)];
+    expect(unitsFromChars(chars, 200, 100).length).toBe(2);
+  });
+
+  test("a mark far from the glyph before it does not ride", () => {
+    const chars = [...line("ab", 0), mark("'", 40, 9)];
+    expect(texts(unitsFromChars(chars, 200, 100)).sort()).toEqual(["'", "ab"]);
+  });
+});
+
+describe("stacked gutters", () => {
+  const word = (t: string, x0: number, x1: number): [number, number, string] => [x0, x1, t];
+  const mk = (words: Array<[number, number, string]>, y0: number, h: number): Unit => {
+    const bx: Box4 = [words[0][0], y0, words[words.length - 1][1], y0 + h];
+    return {
+      bx,
+      pbox: [...bx],
+      text: words.map((w) => w[2]).join(" "),
+      h,
+      size: h,
+      bold: null,
+      q: 0,
+      minor: false,
+      words,
+    };
+  };
+
+  test("aligned table rows split on a tight gutter, an isolated label stays whole", () => {
+    const h = 10;
+    // Two vertically stacked table rows with a 1.3 * h column gutter at x = 55..68 and a
+    // row-mate in column 3, plus a header above them.
+    const units = [
+      mk([word("Organ", 0, 30), word("Status", 68, 100)], 0, h),
+      mk([word("Count", 150, 180)], 0, h),
+      mk([word("Respiratory", 0, 55), word("Absent", 68, 100)], 14, h),
+      mk([word("12", 150, 162)], 14, h),
+      mk([word("Cardiac", 0, 40), word("Present", 68, 105)], 28, h),
+      mk([word("5", 150, 156)], 28, h),
+      // Isolated form/section label with a 1.3 * h gap and no row-mate: must NOT split.
+      mk([word("7.7", 0, 18), word("Hybrid", 31, 62), word("Securities", 65, 115)], 120, h),
+    ];
+    const got = texts(splitAligned(splitStackedGutters(units)));
+    for (const t of ["Organ", "Status", "Respiratory", "Absent", "Cardiac", "Present"]) {
+      expect(got).toContain(t);
+    }
+    expect(got).toContain("7.7 Hybrid Securities");
+    expect(got).not.toContain("7.7");
+  });
+
+  test("a unit that crosses the probe in a nearby row keeps its words together", () => {
+    const h = 10;
+    const units = [
+      mk([word("Organ", 0, 30), word("Status", 68, 100)], 0, h),
+      mk([word("Count", 150, 180)], 0, h),
+      // this row's single wide unit runs across the gutter, so the gutter is no column edge
+      mk([word("Respiratory", 0, 55), word("Absent", 60, 100)], 14, h),
+      mk([word("12", 150, 162)], 14, h),
+    ];
+    expect(texts(splitStackedGutters(units))).toContain("Organ Status");
   });
 });

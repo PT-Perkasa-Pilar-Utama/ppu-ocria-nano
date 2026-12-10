@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/{mod,decode}.rs (crates-v2.21.2, Apache-2.0): result types.
+// Port of liteparse crates/liteparse/src/table_model/{mod,decode}.rs (crates-v2.23.3, Apache-2.0): result types.
 
 import type { Rect } from "../types/geometry.js";
 
@@ -40,8 +40,13 @@ export type ModelTable = { bbox: Rect; grid: Grid };
 /** A unit's box (points), character count, and softmax over `BLOCK_CLASSES`. */
 export type UnitClass = { bbox: Rect; chars: number; probs: number[] };
 
-/** A layout block from the model's block head; `class` indexes `BLOCK_CLASSES`. */
-export type ModelBlock = { bbox: Rect; class: number; text: string };
+/**
+ * A layout block from the model's block head; `class` indexes `BLOCK_CLASSES`. `prec` is the
+ * reading-order preference over every other block of the page (mean antisymmetric logit: > 0
+ * means this block precedes the other), indexed like `PageModel::blocks`; empty when the loaded
+ * model has no reading-order head.
+ */
+export type ModelBlock = { bbox: Rect; class: number; text: string; prec: number[] };
 
 /** What the model found on a page. */
 export type PageModel = { tables: ModelTable[]; classes: UnitClass[]; blocks: ModelBlock[] };

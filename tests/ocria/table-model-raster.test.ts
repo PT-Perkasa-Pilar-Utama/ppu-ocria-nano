@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// The `raster_identity` test of liteparse crates/liteparse/src/table_model/features.rs
-// (crates-v2.21.2), ported: the previous raster path, kept as the reference the bitset path
-// must match bit for bit, on synthetic renders.
+// The `raster_identity`, `rgb_image_reads_as_the_render` and `rules_scale_with_the_image_dpi`
+// tests of liteparse crates/liteparse/src/table_model/features.rs (crates-v2.23.3), ported: the
+// previous raster path, kept as the reference the bitset path must match bit for bit, on
+// synthetic renders; and the caller-supplied page image.
 
 import { describe, expect, test } from "bun:test";
 
@@ -11,7 +12,11 @@ import type { RawRaster } from "../../src/ocria/image-page.js";
 import { roundF32 } from "../../src/ocria/rust-extra.js";
 import { asUsize, f32 } from "../../src/ocria/rust.js";
 import type { PageImage } from "../../src/ocria/table-model/features-raster.js";
-import { processRaster, RULES_DPI } from "../../src/ocria/table-model/features-raster.js";
+import {
+  processRaster,
+  rawRasterFromRgb,
+  RULES_DPI,
+} from "../../src/ocria/table-model/features-raster.js";
 import type { Rules } from "../../src/ocria/table-model/features.js";
 import { IMG_SIDE } from "../../src/ocria/table-model/net.js";
 
@@ -159,7 +164,7 @@ function processRasterRef(
   withRules: boolean,
   withImg: boolean
 ): [Rules | null, PageImage | null] {
-  const { w, h, stride, bpp, buf } = raw;
+  const { w, h, stride, bpp, buf, dpi } = raw;
   const lum = (p: number): number =>
     bpp === 1 ? buf[p] : (4899 * buf[p] + 9617 * buf[p + 1] + 1868 * buf[p + 2] + (1 << 13)) >>> 14;
   let img: PageImage | null = null;
@@ -171,14 +176,14 @@ function processRasterRef(
     const s = f32(IMG_SIDE / Math.max(w, h));
     const tw = Math.max(asUsize(roundF32(f32(w * s))), 8);
     const th = Math.max(asUsize(roundF32(f32(h * s))), 8);
-    img = { w: tw, h: th, px: resampleAreaRef(g, w, h, tw, th), k: f32(f32(RULES_DPI / 72) * s) };
+    img = { w: tw, h: th, px: resampleAreaRef(g, w, h, tw, th), k: f32(f32(dpi / 72) * s) };
   }
   if (!withRules) return [null, img];
   const dark = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) dark[y * w + x] = lum(y * stride + x * bpp) < DARK ? 1 : 0;
   }
-  return [detectRulesMaskRef(dark, w, h, f32(RULES_DPI / 72)), img];
+  return [detectRulesMaskRef(dark, w, h, f32(dpi / 72)), img];
 }
 
 /** A synthetic render with ruled rows and columns, thick bars and speckle (xorshift64 on 32-bit halves). */
@@ -207,7 +212,7 @@ function synthetic(w: number, h: number, bpp: number, seed: number): RawRaster {
       for (let c = 0; c < bpp; c++) buf[y * stride + x * bpp + c] = (v + c * 3) & 0xff;
     }
   }
-  return { w, h, stride, bpp, buf };
+  return { w, h, stride, bpp, buf, dpi: RULES_DPI };
 }
 
 describe("features.rs raster_identity", () => {
@@ -237,8 +242,78 @@ describe("features.rs raster_identity", () => {
   );
 
   test("a render of no pixels has no image and empty rules", () => {
-    const empty: RawRaster = { w: 0, h: 0, stride: 0, bpp: 4, buf: new Uint8Array(0) };
+    const empty: RawRaster = {
+      w: 0,
+      h: 0,
+      stride: 0,
+      bpp: 4,
+      buf: new Uint8Array(0),
+      dpi: RULES_DPI,
+    };
     expect(processRaster(empty, true, true)).toEqual([{ h: [], v: [] }, null]);
     expect(processRaster(empty, false, false)).toEqual([null, null]);
+  });
+});
+
+/** The BGR(x) pixels of a render, as RGB (`rgb_of`). */
+function rgbOf(r: RawRaster): Uint8Array {
+  const out = new Uint8Array(r.w * r.h * 3);
+  for (let y = 0; y < r.h; y++) {
+    for (let x = 0; x < r.w; x++) {
+      const p = y * r.stride + x * r.bpp;
+      const o = (y * r.w + x) * 3;
+      out.set([r.buf[p + 2], r.buf[p + 1], r.buf[p]], o);
+    }
+  }
+  return out;
+}
+
+describe("features.rs caller-supplied page images", () => {
+  test("a caller's RGB image of a page reads exactly as PDFium's BGR render of it", () => {
+    const r = synthetic(1275, 1650, 4, 0x0051ed27);
+    const image = rawRasterFromRgb(r.w, r.h, rgbOf(r), RULES_DPI);
+    if (image === null) throw new Error("the image was refused");
+    for (const [rules, img] of [
+      [true, true],
+      [true, false],
+      [false, true],
+    ] as const) {
+      expect(processRaster(image, rules, img)).toEqual(processRaster(r, rules, img));
+    }
+    expect(rawRasterFromRgb(r.w, r.h, new Uint8Array(5), RULES_DPI)).toBeNull();
+  });
+
+  test("an image of no pixels or an unusable dpi is refused", () => {
+    expect(rawRasterFromRgb(0, 4, new Uint8Array(0), RULES_DPI)).toBeNull();
+    expect(rawRasterFromRgb(1, 1, new Uint8Array(3), 0)).toBeNull();
+    expect(rawRasterFromRgb(1, 1, new Uint8Array(3), Number.NaN)).toBeNull();
+  });
+
+  test("ruling lines are in page points whatever the image's resolution", () => {
+    // the same ruled page at half the dpi finds its rules at the same places, to within a
+    // pixel of the coarser image
+    const page = (dpi: number): Array<[number, number, number]> => {
+      const [w, h] = [Math.trunc(f32(8.5 * dpi)), Math.trunc(f32(11 * dpi))];
+      const rgb = new Uint8Array(w * h * 3).fill(255);
+      const px = (pt: number): number => Math.trunc(f32(f32(pt * dpi) / 72));
+      for (let x = px(72); x < px(540); x++) {
+        for (const y of [px(144), px(288)]) {
+          for (let t = 0; t < Math.ceil(f32(dpi / 75)); t++) {
+            rgb.fill(0, ((y + t) * w + x) * 3, ((y + t) * w + x) * 3 + 3);
+          }
+        }
+      }
+      const raw = rawRasterFromRgb(w, h, rgb, dpi);
+      if (raw === null) throw new Error("the image was refused");
+      return processRaster(raw, true, false)[0]?.h ?? [];
+    };
+    const [fine, coarse] = [page(150), page(75)];
+    expect(fine.length).toBe(2);
+    expect(coarse.length).toBe(2);
+    fine.forEach((a, i) => {
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(a[k] - coarse[i][k])).toBeLessThanOrEqual(72 / 75 + 0.01);
+      }
+    });
   });
 });

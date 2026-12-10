@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/net.rs `from_onnx` (crates-v2.21.2, Apache-2.0): the header in the ONNX file's metadata.
+// Port of liteparse crates/liteparse/src/table_model/net.rs `from_onnx` (crates-v2.23.3, Apache-2.0): the header in the ONNX file's metadata.
 
 // onnxruntime-node and -web expose no custom metadata, so `metadata_props`
 // (ModelProto field 14: repeated StringStringEntryProto { key = 1, value = 2 })

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.21.2, Apache-2.0): unit types and frame maps.
+// Port of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.23.3, Apache-2.0): unit types and frame maps.
 
 // A unit is a run of text the writer put down together, cut wherever a gap is
 // wide enough to separate two cells. Boxes are built in the text's reading
@@ -35,6 +35,9 @@ export type Unit = {
 export type Ch = { c: number[]; pb: Box4; size: number; bold: boolean | null };
 
 export const CELL_GAP = 1.8;
+
+/** Tight column-gutter threshold (in glyph heights) used when vertical alignment confirms a gutter. */
+export const TIGHT_GUTTER = 1.15;
 
 /** `char::from_u32`: the character of a code point, or null for a surrogate or out-of-range value. */
 export function charOf(u: number): string | null {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/features.rs (crates-v2.21.2, Apache-2.0): unit features.
+// Port of liteparse crates/liteparse/src/table_model/features.rs (crates-v2.23.3, Apache-2.0): unit features.
 
 // Feature layout [N, 68]: 21 geometry / text / style, 32 Fourier terms of the
 // centre, 8 LiteParse projection signals, 5 ruling-line flags, then block id
@@ -10,6 +10,7 @@
 
 import { f32, isAlphabetic, isUppercase, isWhitespace, trimEnd } from "../rust.js";
 import { isAsciiAlphabetic, splitWhitespace, isAsciiDigit } from "../rust-extra.js";
+import { N_TEXT_FEATS, textSemanticFeatures } from "./features-text.js";
 
 /** LiteParse's grid-projection signals for one unit (absent when no projected item matched it). */
 export type Proj = {
@@ -163,9 +164,20 @@ export function unitFeatures(
   wh: readonly [number, number],
   rules: Rules | null
 ): Float32Array {
+  return unitFeaturesEx(units, wh, rules, false);
+}
+
+/** [N, FEAT_DIM + (N_TEXT_FEATS if withText else 0)] row-major (tn_core.unit_features). */
+export function unitFeaturesEx(
+  units: readonly FUnit[],
+  wh: readonly [number, number],
+  rules: Rules | null,
+  withText: boolean
+): Float32Array {
   const [wPg, hPg] = wh;
   const n = units.length;
-  const f = new Float32Array(n * FEAT_DIM);
+  const stride = FEAT_DIM + (withText ? N_TEXT_FEATS : 0);
+  const f = new Float32Array(n * stride);
   if (n === 0) return f;
   const b = units.map((u) => u.bx);
   const h = units.map((u) => Math.max(u.h, f32(0.5)));
@@ -239,7 +251,7 @@ export function unitFeatures(
       units[i].bold === true ? 1 : 0,
       units[i].bold === null ? 0 : 1,
     ];
-    const o = i * FEAT_DIM;
+    const o = i * stride;
     f.set(base, o);
     let k = o + 21;
     for (let q = 0; q < N_FOURIER; q++) {
@@ -267,6 +279,10 @@ export function unitFeatures(
       f[k + 4] = 1;
     }
     k += 5;
+    if (withText) {
+      textSemanticFeatures(t, f, k);
+      k += N_TEXT_FEATS;
+    }
     f[k] = p ? p.block : -1;
     f[k + 1] = p ? p.leaf : -1;
   }

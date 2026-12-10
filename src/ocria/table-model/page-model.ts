@@ -1,48 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs `run_page_framed` (crates-v2.21.2, Apache-2.0): logits to a page model.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs `run_page_framed` (crates-v2.23.3, Apache-2.0): logits to a page model.
 
 import { f32, charCount } from "../rust.js";
 import { blockGroups, maxByLast, splitAtGaps, splitParagraphs } from "./blocks.js";
-import type { DecodeOptions, DUnit } from "./decode.js";
-import { decodeTables } from "./decode.js";
-import { decodeGrid } from "./decode-grid.js";
+import type { DecodeOptions } from "./decode.js";
 import { readingOrder } from "./decode-link.js";
-import { isChart, isProse, isToc } from "./grid.js";
 import { maskMinor } from "./page-input.js";
 import type { Logits } from "./net.js";
-import type { ModelBlock, ModelTable, PageModel, UnitClass } from "./types.js";
-import type { Box4, Unit } from "./units.js";
-
-/** The union of the units' page boxes as a `Rect` (x, y, width, height as f32). */
-function unionRect(units: readonly Unit[], g: readonly number[]): ModelTable["bbox"] {
-  const b: Box4 = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const i of g) {
-    const p = units[i].pbox;
-    b[0] = Math.min(b[0], p[0]);
-    b[1] = Math.min(b[1], p[1]);
-    b[2] = Math.max(b[2], p[2]);
-    b[3] = Math.max(b[3], p[3]);
-  }
-  return { x: f32(b[0]), y: f32(b[1]), width: f32(b[2] - b[0]), height: f32(b[3] - b[1]) };
-}
-
-/** The tables the logits decode to (after `mask_minor`). */
-function decodedTables(units: readonly Unit[], logits: Logits, opt: DecodeOptions): ModelTable[] {
-  const du: DUnit[] = units.map((u) => ({ bx: u.bx, text: u.text, h: u.h }));
-  const out: ModelTable[] = [];
-  for (const g0 of decodeTables(du, logits, opt)) {
-    const g = g0.filter((i) => !units[i].minor);
-    if (g.length < 2) continue;
-    const grid = decodeGrid(du, g, logits, opt);
-    // one column is a list or a stack of lines, not a table (seen on OCR pages: a
-    // signature block's lines grouped into a 1-wide grid); tables of contents, charts and
-    // multi-column prose read as grids are no tables either
-    if (grid.n_cols < 2 || isToc(grid) || isChart(grid) || isProse(grid)) continue;
-    out.push({ bbox: unionRect(units, g), grid });
-  }
-  return out;
-}
+import { logitOrder } from "./net.js";
+import type { TableContext } from "./page-tables.js";
+import { decodedTables, unionRect } from "./page-tables.js";
+import type { ModelBlock, PageModel, UnitClass } from "./types.js";
+import type { Unit } from "./units.js";
 
 /** Every non-minor unit's block class probabilities: softmax over the class logits. */
 function unitClasses(units: readonly Unit[], cl: Logits): UnitClass[] {
@@ -79,6 +49,7 @@ function groupClass(cl: Logits, g: readonly number[], fallback: number): number 
 /** The layout blocks of a joint model: units grouped by the same_block head, labelled by their summed class probabilities. */
 function layoutBlocks(units: readonly Unit[], cl: Logits): ModelBlock[] {
   const blocks: ModelBlock[] = [];
+  const blockUnits: number[][] = [];
   const keep: number[] = [];
   units.forEach((u, i) => {
     if (!u.minor) keep.push(i);
@@ -97,29 +68,63 @@ function layoutBlocks(units: readonly Unit[], cl: Logits): ModelBlock[] {
       const text = readingOrder(part.map((i) => units[i].bx))
         .map((k) => units[part[k]].text)
         .join(" ");
-      blocks.push({ bbox: unionRect(units, part), class: cls, text });
+      blocks.push({ bbox: unionRect(units, part), class: cls, text, prec: [] });
+      blockUnits.push(part);
     }
   }
+  setPrecedence(blocks, blockUnits, cl);
   return blocks;
+}
+
+/**
+ * Pairwise reading-order preference between blocks (mean antisymmetric order logit over their
+ * unit pairs: > 0 means block `a` precedes block `b`).
+ */
+function setPrecedence(blocks: ModelBlock[], blockUnits: readonly number[][], cl: Logits): void {
+  if (cl.order.length === 0 || blocks.length <= 1) return;
+  const nb = blocks.length;
+  const prec = Array.from({ length: nb }, () => Array.from({ length: nb }, () => 0));
+  for (let a = 0; a < nb; a++) {
+    for (let b = a + 1; b < nb; b++) {
+      let s = 0;
+      let k = 0;
+      for (const i of blockUnits[a]) {
+        for (const j of blockUnits[b]) {
+          s = f32(s + f32(f32(logitOrder(cl, i, j) - logitOrder(cl, j, i)) * 0.5));
+          k += 1;
+        }
+      }
+      if (k > 0) {
+        const m = f32(s / k);
+        prec[a][b] = m;
+        prec[b][a] = -m;
+      }
+    }
+  }
+  prec.forEach((p, a) => {
+    blocks[a].prec = p;
+  });
 }
 
 /**
  * The page model from the logits: tables, block classes and layout blocks. `logits` are the
  * table model's own (masked here for minor units); `layoutLogits` are a separate layout model's,
- * when one ran. `hasLayoutNet` is whether a layout net was given at all.
+ * when one ran. `hasLayoutNet` is whether a layout net was given at all. `ctx` is what the tables
+ * are read against besides the logits (ruling lines, the axial head, the OCR signals).
  */
 export function pageModelFromLogits(
   units: readonly Unit[],
   logits: Logits,
   layoutLogits: Logits | null,
   hasLayoutNet: boolean,
-  opt: DecodeOptions
+  opt: DecodeOptions,
+  ctx: TableContext
 ): PageModel {
   maskMinor(
     logits,
     units.map((u) => u.minor)
   );
-  const tables = decodedTables(units, logits, opt);
+  const tables = decodedTables(units, logits, opt, ctx);
   // block classes: from the layout model when one is given (same units and features), else
   // from the table model's own class head (a joint model)
   const cl = layoutLogits ?? logits;

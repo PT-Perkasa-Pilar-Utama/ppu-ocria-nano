@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/units.rs `pdf_units` (crates-v2.21.2, Apache-2.0): from characters to units.
+// Port of liteparse crates/liteparse/src/table_model/units.rs `pdf_units` (crates-v2.23.3, Apache-2.0): from characters to units.
 
 // `pdf_units` reads a PDFium page's characters and then builds units from
 // them. The PDFium read (character boxes, fonts, view box, /Rotate) is not
@@ -11,6 +11,7 @@ import type { Ch, Unit } from "./units.js";
 import { fromFrame } from "./units.js";
 import { runUnits } from "./units-cut.js";
 import { splitAligned } from "./units-aligned.js";
+import { splitStackedGutters } from "./units-stacked.js";
 import { flagLetterStacks, joinTouching } from "./units-join.js";
 
 /** Votes per reading direction, in first-seen order (Counter.most_common's tie order). */
@@ -88,6 +89,7 @@ export function unitsFromChars(chars: ReadonlyArray<Ch | null>, w: number, h: nu
     units.push(...runUnits(run, rq, w, h, rq !== q));
   });
   units = joinTouching(units);
+  units = splitStackedGutters(units);
   units = splitAligned(units);
   for (const u of units) u.pbox = fromFrame(u.bx, u.q, w, h);
   flagLetterStacks(units);

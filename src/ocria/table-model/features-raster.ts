@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/features.rs (crates-v2.21.2, Apache-2.0): the page raster.
+// Port of liteparse crates/liteparse/src/table_model/features.rs (crates-v2.23.3, Apache-2.0): the page raster.
 
 // `render_raw` (the PDFium render) and `page_rules` / `page_raster` (which call
 // it) are not ported; `RawRaster` comes from `image-page.ts` (`imageRaster`),
@@ -25,14 +25,33 @@ export type PageImage = { w: number; h: number; px: Uint8Array; k: number };
 
 /** The model's input: ink on the square canvas, unit boxes (`pbox`, points) as fractions. */
 export function pageImageInput(im: PageImage, pboxes: readonly Box4f[]): ImgInput {
-  const side = IMG_SIDE;
+  return pageImageInputWithSide(im, pboxes, IMG_SIDE);
+}
+
+/** `PageImage::input_with_side`: the same, resized to an arbitrary square canvas `side` (e.g. 768 or 640). */
+export function pageImageInputWithSide(
+  im: PageImage,
+  pboxes: readonly Box4f[],
+  side: number
+): ImgInput {
+  let px = im.px;
+  let tw = im.w;
+  let th = im.h;
+  let kEff = im.k;
+  if (side !== IMG_SIDE && Math.max(im.w, im.h) !== side) {
+    const s = f32(side / Math.max(im.w, im.h));
+    tw = Math.min(Math.max(asUsize(roundF32(f32(im.w * s))), 8), side);
+    th = Math.min(Math.max(asUsize(roundF32(f32(im.h * s))), 8), side);
+    px = resampleArea(im.px, im.w, im.h, tw, th);
+    kEff = f32(im.k * s);
+  }
   const canvas = new Float32Array(side * side);
-  for (let y = 0; y < Math.min(im.h, side); y++) {
-    for (let x = 0; x < Math.min(im.w, side); x++) {
-      canvas[y * side + x] = f32(f32(255 - im.px[y * im.w + x]) / 255);
+  for (let y = 0; y < Math.min(th, side); y++) {
+    for (let x = 0; x < Math.min(tw, side); x++) {
+      canvas[y * side + x] = f32(f32(255 - px[y * tw + x]) / 255);
     }
   }
-  const f = f32(im.k / side);
+  const f = f32(kEff / side);
   const clamp01 = (v: number): number => Math.min(Math.max(f32(v * f), 0), 1);
   const boxes = pboxes.map((b): [number, number, number, number] => [
     clamp01(b[0]),
@@ -40,7 +59,7 @@ export function pageImageInput(im: PageImage, pboxes: readonly Box4f[]): ImgInpu
     clamp01(b[2]),
     clamp01(b[3]),
   ]);
-  return { canvas, boxes, valid: [f32(im.w / side), f32(im.h / side)] };
+  return { side, canvas, boxes, valid: [f32(tw / side), f32(th / side)] };
 }
 
 /**
@@ -98,6 +117,28 @@ export function resampleArea(
 }
 
 /**
+ * `RawRaster::from_rgb`: a page image the caller already has (a page screenshot), `rgb` row-major
+ * with 3 bytes per pixel, `w` x `h`, at `dpi`. Kept in grey with the weights `rasterGrey` gives a
+ * PDFium render (OpenCV's RGB2GRAY weights on BGR order, as the training renders were made), so
+ * the same page reads the same either way. Null when `rgb` is not `w * h * 3` bytes.
+ */
+export function rawRasterFromRgb(
+  w: number,
+  h: number,
+  rgb: Uint8Array,
+  dpi: number
+): RawRaster | null {
+  if (w === 0 || h === 0 || rgb.length !== w * h * 3 || !Number.isFinite(dpi) || dpi <= 0) {
+    return null;
+  }
+  const buf = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    buf[i] = (4899 * rgb[i * 3 + 2] + 9617 * rgb[i * 3 + 1] + 1868 * rgb[i * 3] + (1 << 13)) >>> 14;
+  }
+  return { w, h, stride: w, bpp: 1, buf, dpi: f32(dpi) };
+}
+
+/**
  * The render in grey (row-major, `w * h`): OpenCV's integer RGB2GRAY weights on PDFium's BGR(x)
  * channel order, as the training renders were made.
  */
@@ -137,9 +178,9 @@ export function processRaster(
       w: tw,
       h: th,
       px: resampleArea(gray, w, h, tw, th),
-      k: f32(f32(f32(RULES_DPI / 72) * s)),
+      k: f32(f32(raw.dpi / 72) * s),
     };
   }
-  const rules = withRules ? detectRules(gray, w, h, f32(RULES_DPI / 72)) : null;
+  const rules = withRules ? detectRules(gray, w, h, f32(raw.dpi / 72)) : null;
   return [rules, img];
 }

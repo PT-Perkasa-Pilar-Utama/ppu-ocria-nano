@@ -7,7 +7,7 @@ import type { OcriaNanoOptions } from "../interface.js";
 import { WebPlatformProvider } from "./platform.web.js";
 
 /**
- * OCRia-nano-1 for browsers, web workers and browser extensions. Models are
+ * OCRia-nano for browsers, web workers and browser extensions. Models are
  * fetched from the pinned release (or `models`); images may be encoded bytes,
  * an HTML or Offscreen canvas, or raw pixels. ONNX Runtime runs on wasm
  * unless `session.executionProviders` asks for more.

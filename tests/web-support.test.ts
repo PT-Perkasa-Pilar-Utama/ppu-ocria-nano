@@ -35,7 +35,7 @@ describe("Web entry", () => {
     expect(typeof mod.detect).toBe("function");
     expect(typeof mod.toPage).toBe("function");
     expect(typeof mod.formatText).toBe("function");
-    expect(mod.MODEL_REVISION).toBe("11f092be242844361666e8bac97da168b0f4a299");
+    expect(mod.MODEL_REVISION).toBe("9e074d140b17716aa81dc697c2836726a62e0848");
   });
 
   test("a new service is not initialized; destroy() is safe before initialize()", async () => {

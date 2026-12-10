@@ -6,17 +6,25 @@
 
 import { beforeAll, describe, expect, test } from "bun:test";
 
-import { Detector } from "../../src/ocria/ocr/det.js";
 import type { OcriaModels } from "../../src/ocria/ocr/engine.js";
-import { DEFAULT_OCRIA_OPTIONS, OcriaEngine } from "../../src/ocria/ocr/engine.js";
+import { OcriaEngine } from "../../src/ocria/ocr/engine.js";
 import type { Img, Quad } from "../../src/ocria/ocr/img.js";
 import { resizeArea, rot90 } from "../../src/ocria/ocr/img.js";
 import { splitGutters } from "../../src/ocria/ocr/gutters.js";
 import { crop } from "../../src/ocria/ocr/page.js";
 import { ModelLoader } from "../../src/core/model-loader.js";
 import { NodePlatformProvider } from "../../src/processor/platform.node.js";
+import type { OcrWord } from "../../src/ocria/ocr/types.js";
 import { f32 } from "../../src/ocria/rust.js";
-import type { ImgFacts, OcrGolden } from "./ocr-golden.js";
+import type {
+  DetDetectRecord,
+  DetPassRecord,
+  ImgFacts,
+  OcrGolden,
+  PageRetryRecord,
+  PageTurnRecord,
+  RouteRecord,
+} from "./ocr-golden.js";
 import {
   EXACT_OCR,
   facts,
@@ -38,9 +46,22 @@ function quads(v: unknown): Quad[] {
   return (v as Quad[]).map((q) => q.map(([x, y]) => [f32(x), f32(y)]) as Quad);
 }
 
-type DetPass = { long_side: number; boxes: Quad[]; faint: Quad[] };
-type Reads = { reads: Array<[string, number]>; flip: boolean; dom: number };
-type Route = { groups: number[]; flip: boolean; share: number[] };
+/** The page's own detection, before any quarter turn. */
+function upright(g: OcrGolden): DetDetectRecord {
+  return stages<DetDetectRecord>(g, "det.detect")[0];
+}
+
+/** The detection on the turned copy of the page the engine kept, if it turned the page. */
+function turnedDetect(g: OcrGolden): DetDetectRecord | undefined {
+  const turn = stages<PageTurnRecord>(g, "page.turn")[0];
+  if (turn?.kept) return stages<DetDetectRecord>(g, "turn.det.detect")[0];
+  const retry = stages<PageRetryRecord>(g, "page.retry")[0];
+  return retry?.kept ? stages<DetDetectRecord>(g, "retry.det.detect")[0] : undefined;
+}
+
+function sideways(g: OcrGolden): boolean {
+  return stages<boolean>(g, "page.sideways")[0] ?? false;
+}
 
 const names = goldenNames();
 
@@ -53,8 +74,7 @@ describe.each(names)("%s", (name) => {
   beforeAll(async () => {
     g = loadGolden(name);
     img0 = await pagePixels(g.image);
-    const sideways = stages<boolean>(g, "page.sideways")[0] ?? false;
-    img = sideways ? rot90(img0, 1) : img0;
+    img = sideways(g) ? rot90(img0, 1) : img0;
   });
 
   test("decoded pixels", () => {
@@ -66,24 +86,22 @@ describe.each(names)("%s", (name) => {
     expect(facts(resizeArea(img0, want.w, want.h))).toEqual(want);
   });
 
-  test("detector boxes and faint candidates", async () => {
-    const det = new Detector(models.det, {
-      longSide: DEFAULT_OCRIA_OPTIONS.detLongSide,
-      thresh: models.detMeta.thresh ?? 0.5,
-      merge: models.detMeta.merge ?? 0.6,
-      faint: DEFAULT_OCRIA_OPTIONS.faint,
-    });
-    const want = stages<DetPass>(g, "det.pass")[0];
-    const got = await det.detectWithFaint(img0);
+  test("first detector pass", async () => {
+    const want = stages<DetPassRecord>(g, "det.pass")[0];
+    const got = await new OcriaEngine(models).det.detectCoarse(img0);
+    expect(got).toEqual(quads(want.boxes));
+  });
+
+  test("detector boxes and faint candidates, with the small-print second pass", async () => {
+    const want = stages<DetDetectRecord>(g, "det.detect")[0];
+    const got = await new OcriaEngine(models).det.detectWithFaint(img0);
     expect(got.boxes).toEqual(quads(want.boxes));
     expect(got.faint).toEqual(quads(want.faint));
   });
 
   test("gutter split", () => {
-    const passes = stages<DetPass>(g, "det.pass");
-    const sideways = stages<boolean>(g, "page.sideways")[0] ?? false;
-    const boxes = quads(passes[sideways ? 1 : 0].boxes);
-    expect(splitGutters(img, boxes)).toEqual(quads(stages(g, "page.gutter")[0]));
+    const want = quads(stages(g, "page.gutter")[0]);
+    expect(splitGutters(img, quads(turnedDetect(g)?.boxes ?? upright(g).boxes))).toEqual(want);
   });
 
   test("line crops", () => {
@@ -93,12 +111,15 @@ describe.each(names)("%s", (name) => {
   });
 
   test("routing", async () => {
-    const want = stages<Route>(g, "route")[0];
+    const want = stages<RouteRecord>(g, "route")[0];
     if (!want) return;
     const boxes = quads(stages(g, "page.gutter")[0]);
     const got = await models.router.route(boxes.map((b) => crop(img, b)));
     expect(got.groups).toEqual(want.groups);
     expect(got.flip).toBe(want.flip);
+    got.orientShare.forEach((s, k) =>
+      expect(s).toBeCloseTo(want.orient_share[k], EXACT_OCR ? 9 : 7)
+    );
     // Rust's f32::exp is the platform's expf, which can round the last bit
     // differently from Math.exp (macOS and glibc differ too): shares agree to
     // ~1e-11 on the recording platform and ~2e-9 on x86-64, where ONNX
@@ -114,13 +135,13 @@ describe.each(names)("%s", (name) => {
       bbox: r.bbox,
       confidence: f32(r.confidence),
       polygon: r.polygon ? quads([r.polygon])[0] : undefined,
-      words: [],
+      words: r.words.map((w): OcrWord => ({
+        text: w.text,
+        bbox: [f32(w.bbox[0]), f32(w.bbox[1]), f32(w.bbox[2]), f32(w.bbox[3])],
+      })),
       faint: r.faint ?? false,
     }));
     expect(got.map((r) => r.text)).toEqual(want.map((r) => r.text));
     expect(got).toEqual(want);
-    // the page-level reads, before the faint pass and the filters
-    const reads = stages<Reads>(g, "page.reads")[0];
-    expect(reads.reads.length).toBeGreaterThanOrEqual(0);
   });
 });

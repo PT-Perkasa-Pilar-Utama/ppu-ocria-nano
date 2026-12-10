@@ -7,7 +7,7 @@ import type { OcriaNanoOptions } from "../interface.js";
 import { MobilePlatformProvider } from "./platform.mobile.js";
 
 /**
- * OCRia-nano-1 for React Native (Expo or bare) on iOS and Android, with
+ * OCRia-nano for React Native (Expo or bare) on iOS and Android, with
  * onnxruntime-react-native and @shopify/react-native-skia.
  */
 export class OcriaNanoService extends BaseOcriaNanoService<CoreCanvas> {

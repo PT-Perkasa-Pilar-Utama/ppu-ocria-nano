@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { PositionedBlock } from "../../src/ocria/markdown-layout/block-types.js";
+import { spanCell } from "../../src/ocria/markdown-layout/block-types.js";
 import { positionedBlockFromJson } from "../../src/ocria/markdown-layout/render/index.js";
 import type { ExtractedImage } from "../../src/ocria/output/types.js";
 import {
@@ -17,6 +18,8 @@ import {
   applyLayoutPage,
   joinPageMarkdown,
 } from "../../src/ocria/stages/apply-layout-join.js";
+import { layoutBlocks } from "../../src/ocria/stages/layout-blocks.js";
+import { BLOCK_CLASSES } from "../../src/ocria/table-model/types.js";
 import { canonicalizeImageRefs } from "../../src/ocria/stages/canonicalize-image-refs.js";
 import { renderPageMarkdown } from "../../src/ocria/stages/render-page-markdown.js";
 import { rotateBackOcrDeskew } from "../../src/ocria/stages/rotate-back.js";
@@ -73,14 +76,27 @@ describe.each(parseGoldenNames())("%s", (name) => {
 });
 
 describe("render_page_markdown", () => {
-  test("a page without projected lines falls back to fenced text", () => {
-    const out = renderPageMarkdown(page(1, "hello"), null);
-    expect(out).toBe("```text\nhello\n```");
+  test("a page without projected lines falls back to plain text", () => {
+    const p = page(1, "    hello   world\n\n\n  a_b *c*\n");
+    expect(renderPageMarkdown(p, null)).toBe("hello   world\n\na_b \\*c\\*");
   });
 
-  test("the fence does not repeat a trailing newline", () => {
-    expect(renderPageMarkdown(page(1, "hello\n"), null)).toBe("```text\nhello\n```");
-    expect(renderPageMarkdown(page(1, ""), null)).toBe("```text\n\n```");
+  test("a blank page renders empty", () => {
+    expect(renderPageMarkdown(page(1, " \n\n"), null)).toBe("");
+    expect(renderPageMarkdown(page(1, ""), null)).toBe("");
+  });
+
+  test("a soft hyphen before a lowercase continuation joins the word, else prints as a hyphen", () => {
+    const block = (text: string): PositionedBlock => ({
+      block: { Paragraph: { text, bold: false, italic: false } },
+      bbox: null,
+      text_item_indices: [],
+    });
+    const md = (text: string): string => renderPageMarkdown(page(1), [block(text)]);
+    expect(md("психологи\u00AD ческая")).toBe("психологическая");
+    expect(md("in\u00ADside")).toBe("inside");
+    expect(md("end\u00AD Next")).toBe("end- Next");
+    expect(md("end\u00AD\nnext")).toBe("end-\nnext");
   });
 
   test("an empty block list renders an empty page", () => {
@@ -107,11 +123,30 @@ describe("apply_layout", () => {
     expect(pages[0].blocks?.[0]).toMatchObject({ kind: "paragraph", text: "A page." });
   });
 
-  test("a page with no blocks reports an empty block list and fenced markdown", () => {
+  test("a page with no blocks reports an empty block list and plain markdown", () => {
     const pages = [page(1, "raw")];
     const out = applyLayoutBlocks(pages, [null], MARKDOWN_AND_BLOCKS);
     expect(pages[0].blocks).toEqual([]);
-    expect(out).toBe("```text\nraw\n```");
+    expect(out).toBe("raw");
+  });
+
+  test("layout blocks resolve soft hyphens like the markdown", () => {
+    const model = {
+      bbox: { x: 50, y: 100, width: 200, height: 40 },
+      class: BLOCK_CLASSES.indexOf("Text"),
+      text: "Most meth\u00AD ods obtain bound\u00AD ing boxes",
+      prec: [],
+    };
+    const out = layoutBlocks(page(1, "", { model_blocks: [model] }), []);
+    expect(out).toHaveLength(1);
+    expect(out[0].text).toBe("Most methods obtain bounding boxes");
+
+    const table: PositionedBlock = {
+      block: { MergedTable: { rows: [[spanCell("bound\u00AD ing box")]], header_rows: 0 } },
+      bbox: null,
+      text_item_indices: [],
+    };
+    expect(layoutBlocks(page(1), [table])[0].rows?.[0][0].text).toBe("bounding box");
   });
 
   test("blocks only: no markdown, no joined text", () => {
@@ -148,7 +183,9 @@ describe("apply_layout", () => {
   test("a page with model blocks takes the model's blocks", () => {
     const p = page(1, "", {
       text_items: [textItem({ text: "Head", x: 10, y: 10, width: 50, height: 10 })],
-      model_blocks: [{ bbox: { x: 5, y: 5, width: 100, height: 20 }, class: 1, text: "Head" }],
+      model_blocks: [
+        { bbox: { x: 5, y: 5, width: 100, height: 20 }, class: 1, text: "Head", prec: [] },
+      ],
     });
     const md = applyLayoutPage(p, [para("Heuristic")], MARKDOWN_AND_BLOCKS);
     // The markdown still comes from the heuristic blocks; `blocks` from the model.
@@ -261,5 +298,39 @@ describe("rotate_back_ocr_deskew", () => {
     expect([w.width, w.height]).toEqual([50, 10]);
     expect(w.x + w.width / 2).toBeCloseTo(b.x + b.width / 2, 3);
     expect(w.y + w.height / 2).toBeCloseTo(b.y + b.height / 2, 3);
+  });
+
+  test("a page turned upright by quarter turns turns its boxes back onto the original frame", () => {
+    // an upright 400 x 200 page, from an original 200 x 400 page turned `turns` clockwise
+    const mk = (turns: number): ParsedPage => {
+      const word = { text: "w", x: 100, y: 20, width: 20, height: 10 };
+      const p = page(1, "", {
+        page_width: 400,
+        page_height: 200,
+        text_items: [textItem({ x: 100, y: 20, width: 20, height: 10, words: [word] })],
+        auto_upright_turns: turns,
+      });
+      p.blocks = [
+        { kind: "paragraph", bold: false, italic: false, text_item_indices: [], bbox: { ...word } },
+      ];
+      return p;
+    };
+    const [one, two, three] = [mk(1), mk(2), mk(3)];
+    rotateBackOcrDeskew([one, two, three]);
+    // 1 turn: (x, y, w, h) becomes (y, W - (x + w), h, w)
+    expect(one.text_items[0]).toMatchObject({ x: 20, y: 280, width: 10, height: 20 });
+    expect(one.text_items[0].words[0]).toMatchObject({ x: 20, y: 280, width: 10, height: 20 });
+    expect(one.blocks?.[0].bbox).toMatchObject({ x: 20, y: 280, width: 10, height: 20 });
+    expect([one.page_width, one.page_height]).toEqual([200, 400]);
+    expect(one.auto_upright_turns).toBeUndefined();
+    // 2 turns: (W - (x + w), H - (y + h), w, h); the page keeps its size
+    expect(two.text_items[0]).toMatchObject({ x: 280, y: 170, width: 20, height: 10 });
+    expect([two.page_width, two.page_height]).toEqual([400, 200]);
+    // 3 turns: (H - (y + h), x, h, w)
+    expect(three.text_items[0]).toMatchObject({ x: 170, y: 100, width: 10, height: 20 });
+    expect([three.page_width, three.page_height]).toEqual([200, 400]);
+    // a second call finds nothing to turn back
+    rotateBackOcrDeskew([one]);
+    expect(one.text_items[0]).toMatchObject({ x: 20, y: 280 });
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/output/json.rs (crates-v2.21.2, Apache-2.0): format_json, format_json_with_text_metadata and format_json_result.
+// Port of liteparse crates/liteparse/src/output/json.rs (crates-v2.23.3, Apache-2.0): format_json, format_json_with_text_metadata and format_json_result.
 
 import type { ParsedPage } from "../types/page.js";
 import { buildJson } from "./build-json.js";
@@ -16,6 +16,7 @@ import type { ParseResult } from "./types.js";
 export function formatJsonResult(result: ParseResult, extractTextMetadata: boolean): string {
   const json = buildJson(result.pages, extractTextMetadata);
   json.total_pages = result.total_pages;
+  json.outline = result.outline;
   json.images = result.images.map((image) => ({
     id: image.id,
     name: image.name,

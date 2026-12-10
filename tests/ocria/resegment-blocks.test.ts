@@ -17,6 +17,7 @@ const block = (x: number, y: number, w: number, h: number, cls = 0): ModelBlock 
   bbox: { x, y, width: w, height: h },
   class: cls,
   text: "",
+  prec: [],
 });
 
 /** A line of spans `[text, x, width]` at `y`, 10 high, in leaf `path`. */

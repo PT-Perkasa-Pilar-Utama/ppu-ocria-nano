@@ -37,7 +37,13 @@ export { projectPagesForMarkdown, projectPagesToGrid } from "./ocria/projection/
 export type { ProjSignalItem, ProjSignals } from "./ocria/projection/signals.js";
 export { defaultDecodeOptions, runPage } from "./ocria/table-model/index.js";
 export type { DecodeOptions, PageInput, PageModel, TableNet } from "./ocria/table-model/index.js";
-export { resegmentByModelBlocks } from "./ocria/resegment/index.js";
+export { reorderByModelOrder, resegmentByModelBlocks } from "./ocria/resegment/index.js";
+export {
+  markOcrLayoutInputs,
+  projectWithSignals,
+  runLayoutModel,
+} from "./ocria/stages/layout-model.js";
+export type { LayoutInputs } from "./ocria/stages/layout-model.js";
 export { documentSignals } from "./ocria/stages/document-signals.js";
 export type { DocumentSignals } from "./ocria/stages/document-signals.js";
 export { extractBlocks } from "./ocria/stages/extract-blocks.js";

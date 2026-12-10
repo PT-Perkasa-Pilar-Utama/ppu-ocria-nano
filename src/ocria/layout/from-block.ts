@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.21.2, Apache-2.0): LayoutBlock::of and the From<&PositionedBlock> conversion.
+// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.23.3, Apache-2.0): LayoutBlock::of and the From<&PositionedBlock> conversion.
 
 import type { Block, Cell, PositionedBlock, SpanCell } from "../markdown-layout/block-types.js";
 import type { Rect } from "../types/geometry.js";

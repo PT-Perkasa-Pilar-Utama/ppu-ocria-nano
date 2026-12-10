@@ -203,6 +203,7 @@ describe("format_json", () => {
     const result: ParseResult = {
       total_pages: 3,
       pages: [],
+      outline: [],
       page_errors: [{ page: 3, message: "page extraction failed" }],
       images: [
         {

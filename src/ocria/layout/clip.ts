@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.21.2, Apache-2.0): clip_to_page, clip_rect and the page-frame remap.
+// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.23.3, Apache-2.0): clip_to_page, clip_rect and the page-frame remap.
 
 import { clamp, f32 } from "../rust.js";
 import type { Rect } from "../types/geometry.js";

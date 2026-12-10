@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of LiteParse::parse_resolved in liteparse crates/liteparse/src/parser.rs (crates-v2.21.2, Apache-2.0),
+// Port of LiteParse::parse_resolved in liteparse crates/liteparse/src/parser.rs (crates-v2.23.3, Apache-2.0),
 // for one image page with `ocr_page_images` (see docs/decisions, Q10).
 
 // The stages run in parse_resolved's order with the configuration the
@@ -14,13 +14,12 @@ import type { OcriaEngine } from "../ocr/engine.js";
 import type { Img } from "../ocr/img.js";
 import { projectPagesForMarkdown } from "../projection/index.js";
 import type { ProjSignals } from "../projection/signals.js";
-import { resegmentByModelBlocks } from "../resegment/index.js";
 import { applyLayoutBlocks } from "../stages/apply-layout-join.js";
 import { documentSignals } from "../stages/document-signals.js";
 import { extractBlocks } from "../stages/extract-blocks.js";
+import { runLayoutModel } from "../stages/layout-model.js";
 import { rotateBackOcrDeskew } from "../stages/rotate-back.js";
 import type { PageInput, TableNet } from "../table-model/index.js";
-import { defaultDecodeOptions, runPage } from "../table-model/index.js";
 import { hasImg } from "../table-model/net-onnx.js";
 import type { Page, ParsedPage } from "../types/page.js";
 
@@ -80,22 +79,7 @@ export async function parseImage(
   );
   const signals = new Map<number, ProjSignals>();
   const parsed = projectPagesForMarkdown(pages, input ? signals : undefined);
-  if (net && input) {
-    for (const pp of parsed) {
-      const pm = await runPage(
-        net,
-        null,
-        input,
-        signals.get(pp.page_number) ?? null,
-        defaultDecodeOptions()
-      );
-      pp.model_tables = pm.tables;
-      pp.model_classes = pm.classes;
-      pp.model_blocks = pm.blocks;
-      // split lines the projection ran across two of the model's blocks (narrow gutters)
-      resegmentByModelBlocks(pp);
-    }
-  }
+  if (net && input) await runLayoutModel(net, parsed, [[page.page_number, input]], signals);
   const docSignals = documentSignals(parsed, options.keepHeadersFooters);
   const blockOptions = {
     outline: [],

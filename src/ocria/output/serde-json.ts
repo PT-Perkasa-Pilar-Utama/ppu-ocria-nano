@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the output format of serde_json 1.0 `to_string_pretty` with ryu float printing (liteparse crates/liteparse/src/output/json.rs, crates-v2.21.2, Apache-2.0).
+// Port of the output format of serde_json 1.0 `to_string_pretty` with ryu float printing (liteparse crates/liteparse/src/output/json.rs, crates-v2.23.3, Apache-2.0).
 
 import { f32 } from "../rust.js";
 

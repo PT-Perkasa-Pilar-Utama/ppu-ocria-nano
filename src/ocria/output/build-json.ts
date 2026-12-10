@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/output/json.rs and types.rs (crates-v2.21.2, Apache-2.0): build_json and TextItem::text_metadata.
+// Port of liteparse crates/liteparse/src/output/json.rs and types.rs (crates-v2.23.3, Apache-2.0): build_json and TextItem::text_metadata.
 
 import { f32 } from "../rust.js";
 import type { ParsedPage } from "../types/page.js";

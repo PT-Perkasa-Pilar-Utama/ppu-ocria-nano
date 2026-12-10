@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/stages.rs (crates-v2.21.2, Apache-2.0): canonicalize_image_refs.
+// Port of liteparse crates/liteparse/src/stages.rs (crates-v2.23.3, Apache-2.0): canonicalize_image_refs.
 
 import type { ExtractedImage } from "../output/types.js";
 import type { ParsedPage } from "../types/page.js";

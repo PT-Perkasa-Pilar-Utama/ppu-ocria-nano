@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): XY-cut constants and small predicates.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): XY-cut constants and small predicates.
 
 import { f32, isAlphabetic, trim, charCount } from "../rust.js";
 import type { CutAxis } from "../types/geometry.js";

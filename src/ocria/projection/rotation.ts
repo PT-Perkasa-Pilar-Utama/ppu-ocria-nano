@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): rotation and reading order.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): rotation and reading order.
 
 import { isRtlPieces } from "../bidi.js";
 import { remEuclidF32, roundF32 } from "../rust-extra.js";
 import { asInt, f32, totalCmp, trimEnd, trimStart } from "../rust.js";
-import { sumF32 } from "./projected-item.js";
+import { placeGroupInline } from "./rotation-inline.js";
 import type { ProjectedTextItem } from "./types.js";
 
 const CARDINALS = [0, 90, 180, 270];
@@ -126,40 +126,6 @@ function groupOverlapsOthers(
   return false;
 }
 
-/** Keep a rotated group inline: put it on the page's own lines, unrotated. */
-function placeGroupInline(
-  items: ProjectedTextItem[],
-  group: readonly number[],
-  groupRotation: number
-): void {
-  // For 90/270 groups kept inline, compute a common y from the
-  // group's average vertical midpoint so all labels land on one row.
-  // Keep original w/h to preserve x-spacing between labels.
-  let commonY = 0;
-  let avgW = 0;
-  const count = group.length;
-  if (groupRotation === 90 || groupRotation === 270) {
-    const avgCy = f32(
-      sumF32(group.map((idx) => f32(items[idx].item.y + f32(items[idx].item.height / 2)))) / count
-    );
-    avgW = f32(sumF32(group.map((idx) => items[idx].item.width)) / count);
-    commonY = f32(avgCy - f32(avgW / 2));
-  }
-  for (const idx of group) {
-    const p = items[idx];
-    if (p.d !== 0) {
-      p.item.y = f32(p.item.y + p.d);
-      p.d = 0;
-    }
-    if (groupRotation === 90 || groupRotation === 270) {
-      p.item.y = commonY;
-      p.item.height = avgW;
-    }
-    p.item.rotation = 0;
-    p.rotated = true;
-  }
-}
-
 /** Stack a rotated group as its own block, below the groups before it and pushing later ones down. */
 function stackGroupAsBlock(
   items: ProjectedTextItem[],
@@ -171,6 +137,8 @@ function stackGroupAsBlock(
   const group = bboxGroups[groupIdx];
   const maxOf = (g: readonly number[], f: (p: ProjectedTextItem) => number): number =>
     g.reduce((acc, idx) => Math.max(acc, f(items[idx])), -Infinity);
+  const minOf = (g: readonly number[], f: (p: ProjectedTextItem) => number): number =>
+    g.reduce((acc, idx) => Math.min(acc, f(items[idx])), Infinity);
   const groupMaxX = maxOf(group, (p) => f32(p.item.x + p.item.width));
 
   let deltaY = 0;
@@ -180,10 +148,16 @@ function stackGroupAsBlock(
   }
 
   if (groupRotation === 90) {
+    // Text turned 90 degrees clockwise reads top to bottom and stacks its lines right to left,
+    // so the rightmost column is the first line. Mirror x inside the group's span; mapping x
+    // straight to y reversed the lines.
+    const groupMinX = minOf(group, (p) => p.item.x);
+    // Lines start at the group's top edge, as the 270 branch starts them at its bottom edge.
+    const groupMinY = minOf(group, (p) => p.item.y);
     for (const idx of group) {
       const it = items[idx].item;
-      const newX = roundF32(it.y);
-      const newY = f32(it.x + deltaY);
+      const newX = roundF32(f32(it.y - groupMinY));
+      const newY = f32(f32(f32(f32(groupMinX + groupMaxX) - it.x) - it.width) + deltaY);
       const newW = it.height;
       const newH = it.width;
       it.x = newX;
@@ -238,6 +212,8 @@ export function handleRotationReadingOrder(items: ProjectedTextItem[], pageHeigh
   if (!items.some((b) => canonicalRotation(b.item.rotation) !== 0)) return;
 
   const bboxGroups = rotationGroups(items);
+  // Pieces of an inline label folded into their neighbour, dropped at the end.
+  const dead: boolean[] = items.map(() => false);
 
   for (let groupIdx = 0; groupIdx < bboxGroups.length; groupIdx++) {
     const group = bboxGroups[groupIdx];
@@ -265,7 +241,7 @@ export function handleRotationReadingOrder(items: ProjectedTextItem[], pageHeigh
 
     const globalOverlap = groupOverlapsOthers(items, group, groupRotation);
     if (globalOverlap && !longSpan) {
-      placeGroupInline(items, group, groupRotation);
+      placeGroupInline(items, group, groupRotation, dead);
     } else {
       stackGroupAsBlock(items, bboxGroups, groupIdx, groupRotation, pageHeight);
     }
@@ -286,5 +262,10 @@ export function handleRotationReadingOrder(items: ProjectedTextItem[], pageHeigh
     }
   }
 
+  if (dead.includes(true)) {
+    let n = 0;
+    for (let i = 0; i < items.length; i++) if (!dead[i]) items[n++] = items[i];
+    items.length = n;
+  }
   items.sort((a, b) => totalCmp(a.item.y, b.item.y));
 }

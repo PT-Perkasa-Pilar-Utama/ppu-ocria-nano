@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): block segmentation and flowing text.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): block segmentation and flowing text.
 
 import { roundF32 } from "../rust-extra.js";
 import { asUsize, chars, f32, isWhitespace, totalCmp } from "../rust.js";

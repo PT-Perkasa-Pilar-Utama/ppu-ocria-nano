@@ -288,3 +288,50 @@ describe("form_lines merging", () => {
     }
   });
 });
+
+describe("left-unsnap fixup", () => {
+  test("left_unsnap_fixup_keeps_items_before_their_snapped_right_neighbours", () => {
+    // Issue #614: the right column of an English paragraph starts at x=276 on four lines, and
+    // two of them are right-snapped, so the multi-column fixup treated "Hong" and "described" as
+    // short right-column lines and deferred them. The snapped words to their right were written
+    // first and the deferred words ended up at the end of the line ("with Kong Hong").
+    const page: Page = {
+      ...emptyPage(),
+      page_width: f32(595.276),
+      page_height: f32(807.874),
+    };
+    const boxes = [
+      itemAt("Hong", 276.28, 130.75, 23.38, 10.45),
+      itemAt("Kong", 305.99, 130.75, 22.88, 10.45),
+      itemAt("Our", 313.84, 145.75, 15.0, 10.45),
+      itemAt("described", 276.75, 160.75, 39.17, 10.45),
+      itemAt("in", 321.43, 160.75, 7.33, 10.45),
+      itemAt("Consolidated", 275.59, 175.75, 53.29, 10.45),
+      itemAt("independent", 277.88, 190.75, 51.04, 10.45),
+      itemAt("for", 317.34, 205.75, 11.5, 10.45),
+    ];
+    const [, text] = projectToGrid(page, boxes, false);
+    const lines = text.split("\n").map((l) =>
+      l
+        .split(/\s+/)
+        .filter((w) => w !== "")
+        .join(" ")
+    );
+    expect(lines).toContain("Hong Kong");
+    expect(lines).toContain("described in");
+  });
+});
+
+describe("dot-leader filter", () => {
+  test("a lone bullet survives a leader flood", () => {
+    const boxes: ProjectedTextItem[] = [];
+    for (let i = 0; i < 120; i++)
+      boxes.push(itemAt(".....", 100 + (i % 10) * 20, 20 + i * 12, 15, 10));
+    boxes.push(itemAt("•", 50, 20, 5, 10));
+    boxes.push(itemAt("item text", 60, 20, 30, 10));
+    const [kept, text] = projectToGrid(emptyPage(), boxes, false);
+    expect(kept.some((p) => p.item.text === "•")).toBe(true);
+    expect(kept.some((p) => p.item.text === ".....")).toBe(false);
+    expect(text).toContain("•");
+  });
+});

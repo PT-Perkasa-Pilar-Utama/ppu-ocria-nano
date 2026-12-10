@@ -225,4 +225,52 @@ describe("rotation and text edge cases", () => {
     // U+3000 is white space of 3 bytes; a 2-byte cut lands inside it, where Rust panics.
     expect(() => cleanRenderedText("  a\n　b")).toThrow(RangeError);
   });
+
+  test("clockwise_block_keeps_its_line_order", () => {
+    // Text turned 90 degrees clockwise stacks its lines right to left: the rightmost column is
+    // the first line. Text turned the other way stacks them left to right.
+    const cases: Array<[number, number[]]> = [
+      [90, [300, 282, 264]],
+      [270, [100, 118, 136]],
+    ];
+    for (const [rotation, xs] of cases) {
+      const items = ["first", "second", "third"].map((text, i) => {
+        const p = itemAt(text, xs[i], 100, 14, 200);
+        p.item.rotation = rotation;
+        return p;
+      });
+      handleRotationReadingOrder(items, 800);
+      expect(items.map((p) => p.item.text)).toEqual(["first", "second", "third"]);
+    }
+  });
+
+  test("inline_rotated_label_cut_at_a_space_is_one_item", () => {
+    // An axis title beside upright tick labels, cut by extraction at its word space, reads
+    // bottom to top: "Exact" ends where "Match" begins, further up the page.
+    const rot = (text: string, x: number, y: number): ProjectedTextItem => {
+      const p = itemAt(text, x, y, 7, 20);
+      p.item.rotation = 270;
+      return p;
+    };
+    const exact = rot("Exact", 100, 330);
+    exact.item.followed_by_space = true;
+    const matched = rot("Match", 100, 308);
+    // Tick labels of a neighbouring axis are items of their own, however close.
+    const items = [
+      matched,
+      exact,
+      rot("MoCo", 300, 330),
+      rot("BYOL", 300, 308),
+      itemAt("42", 104, 325, 10, 8),
+      itemAt("0.5", 304, 325, 12, 8),
+    ];
+    handleRotationReadingOrder(items, 800);
+    expect(items.map((p) => p.item.text).sort()).toEqual([
+      "0.5",
+      "42",
+      "BYOL",
+      "Exact Match",
+      "MoCo",
+    ]);
+  });
 });

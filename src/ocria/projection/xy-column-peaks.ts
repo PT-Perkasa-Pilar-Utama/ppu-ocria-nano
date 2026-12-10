@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): column-start histogram and peaks.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): column-start histogram and peaks.
 
 import { asUsize, f32, totalCmp } from "../rust.js";
 import type { ProjectedTextItem } from "./types.js";
 import { XY_COLUMN_BUCKET_PT } from "./xy-consts.js";
+import { isInlineMathPiece } from "./xy-inline-math.js";
 
 /** A histogram peak: `[x_center, line_count]`. */
 export type Peak = [number, number];
@@ -76,7 +77,7 @@ export function collectLineStarts(
     let prevRight = -Infinity;
     for (const idx of bandItems) {
       const it = items[idx].item;
-      if (Number.isFinite(it.x)) {
+      if (Number.isFinite(it.x) && !isInlineMathPiece(items, sorted, idx, medianH)) {
         const gap = f32(it.x - prevRight);
         if (gap > gutterGap) lineStarts.push(it.x);
         else if (gap > nearGapFloor) nearStarts.push(it.x);

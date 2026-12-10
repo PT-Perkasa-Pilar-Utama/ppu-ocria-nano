@@ -75,7 +75,7 @@ Not ported on purpose: `flags.rs` and the `eprintln!` debug blocks (`LITEPARSE_D
 (each folder has its own `index.ts`). The renderer, `escape_table_cell`, `detect_table_rects` and the grid-segment helpers
 belong to other agents.
 
-Tests (`bun test tests/ocria/markdown-layout`): 330 pass, 0 fail across 30 files.
+Tests before the 2.23.3 sync (`bun test tests/ocria/markdown-layout`): 330 pass, 0 fail across 30 files.
 
 - `markdown-layout.test.ts`: the 21 goldens, `layout.input` to `layout.signals` and, with the recorded signals, to each
   page's `layout.blocks` (42 tests). `header_footer` is compared as a sorted array (a Rust `HashSet` serializes in no
@@ -147,7 +147,15 @@ Tests added: `markdown-layout-wrapped-outline` (the 13 tests of `wrapped_outline
 `blank_page_renders_empty`), and, with no Rust counterpart, `markdown-layout-table-fix-decorate`, `markdown-layout-classify-leaders`,
 one `hr` test and the `outline_heading_match` tests in `markdown-layout-headings`.
 
-Tests (`bun test tests/ocria/markdown-layout`): 401 pass, 1 fail. The failure is the golden test `structured > layout.input
+The Rust `auto_upright_turns: 0` literal of `test_helpers.rs` is not in `test-helpers.ts`: the TS field is optional and the
+pipeline never stores 0.
+
+Ported lines of the new code that no test reaches (`bun test --coverage tests/ocria/markdown-layout`):
+`classify-region.ts` 143-156 (the reordered-columns branch of `classifyRegion`: `vetoedColumnsReordered` itself is tested
+directly, the branch needs a page the layout model ran on and vetoed), `classify-page.ts` 88-97, `table-fix/decorate.ts` 68,
+`render-blocks.ts` 75-76. The older uncovered list below predates this sync and its line numbers have moved.
+
+Tests (`bun test tests/ocria/markdown-layout`): 402 pass, 1 fail. The failure is the golden test `structured > layout.input
 and layout.signals to layout.blocks`; it compares against v2.21.2 goldens until the new goldens land.
 
 ## Worker sections

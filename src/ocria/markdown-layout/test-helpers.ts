@@ -64,7 +64,6 @@ export function page(lines: ProjectedLine[]): ParsedPage {
     structure_tree: null,
     blocks: null,
     ocr_deskew: null,
-    auto_upright_turns: 0,
   };
 }
 

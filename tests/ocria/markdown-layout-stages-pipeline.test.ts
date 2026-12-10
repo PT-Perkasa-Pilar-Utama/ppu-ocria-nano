@@ -8,7 +8,9 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { positionedBlock } from "../../src/ocria/markdown-layout/blocks/index.js";
 import { line, page } from "../../src/ocria/markdown-layout/test-helpers.js";
+import { BLOCK_CLASSES } from "../../src/ocria/table-model/index.js";
 import type { OcrResult, OcrWord } from "../../src/ocria/ocr/types.js";
 import { mergeOcrResults } from "../../src/ocria/ocr-merge/index.js";
 import { projectPagesForMarkdown, projectPagesToGrid } from "../../src/ocria/projection/index.js";
@@ -156,6 +158,35 @@ describe("stages pipeline", () => {
     const p = pageWith(1, []);
     p.text = "    hello   world\n\n\n  a_b *c*\n";
     expect(renderPageMarkdown(p, null)).toBe("hello   world\n\na_b \\*c\\*");
+  });
+
+  test("layout_blocks_resolve_soft_hyphens_like_markdown", () => {
+    const p = pageWith(1, []);
+    p.model_blocks = [
+      {
+        bbox: { x: 50, y: 100, width: 200, height: 40 },
+        class: BLOCK_CLASSES.indexOf("Text"),
+        text: "Most meth\u00ad ods obtain bound\u00ad ing boxes",
+        prec: [],
+      },
+    ];
+    const out = layoutBlocks(p, []);
+    expect(out.length).toBe(1);
+    expect(out[0].text).toBe("Most methods obtain bounding boxes");
+
+    const cellOf = (text: string) => ({
+      text,
+      colspan: 1,
+      rowspan: 1,
+      bbox: null,
+      text_item_indices: [],
+    });
+    const table = positionedBlock(
+      { MergedTable: { rows: [[cellOf("bound\u00ad ing box")]], header_rows: 0 } },
+      null
+    );
+    const tableOut = layoutBlocks(pageWith(1, []), [table]);
+    expect(tableOut[0].rows?.[0][0].text).toBe("bounding box");
   });
 
   test("blank_page_renders_empty", () => {

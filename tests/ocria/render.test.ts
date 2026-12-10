@@ -95,13 +95,15 @@ describe("render_blocks", () => {
     expect(s.endsWith("~~~")).toBe(true);
   });
 
-  test("code block with a language and grid fallback", () => {
+  test("code block with a language", () => {
     expect(render([{ CodeBlock: { lines: ["a", "b"], lang: "python" } }])).toBe(
       "```python\na\nb\n```"
     );
-    expect(render([{ GridFallback: { lines: ["x  y", "1  2"] } }])).toBe(
-      "```text\nx  y\n1  2\n```"
-    );
+  });
+
+  test("grid fallback renders plain lines", () => {
+    const blocks: Block[] = [{ GridFallback: { lines: ["    Name      Qty", "Widget*     4"] } }];
+    expect(render(blocks)).toBe("Name      Qty\nWidget\\*     4");
   });
 
   test("horizontal rule", () => {
@@ -149,11 +151,13 @@ describe("render_blocks", () => {
     expect(render([plain])).toBe(render([merged]));
   });
 
-  test("a headerless merged grid promotes its first row", () => {
+  test("a headerless merged grid stays headerless, as HTML", () => {
     const merged: Block = {
       MergedTable: { header_rows: 0, rows: [[spanCell("a")], [spanCell("1")]] },
     };
-    expect(render([merged])).toBe("| a |\n|---|\n| 1 |");
+    expect(render([merged])).toBe(
+      "<table>\n<tr>\n<td>a</td>\n</tr>\n<tr>\n<td>1</td>\n</tr>\n</table>"
+    );
   });
 
   test("a merged table with spans renders as HTML", () => {

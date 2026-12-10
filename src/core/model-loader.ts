@@ -14,7 +14,8 @@ import {
 } from "../model-catalogue.js";
 import type { DetMeta, OcriaModels } from "../ocria/ocr/engine.js";
 import type { Model } from "../ocria/ocr/model.js";
-import { GROUPS, Recognizer, Router } from "../ocria/ocr/rec.js";
+import type { RecMeta } from "../ocria/ocr/rec.js";
+import { GROUPS, Recognizer, Router, WASM_RUN_PIXELS } from "../ocria/ocr/rec.js";
 import type { CoreCanvas, PlatformProvider } from "./platform.js";
 import { createSessionWithFallback } from "./session-factory.js";
 
@@ -65,7 +66,7 @@ export class ModelLoader<TCanvas = CoreCanvas> {
   /** A JSON model file (charset or metadata), parsed. */
   public async json<T>(file: ModelFile): Promise<T> {
     // SAFETY: the release's JSON files have the shapes their callers name
-    // (string[] charsets, { thresh } and { visual_rtl } metadata).
+    // (string[] charsets, { thresh, merge } and { visual_rtl, input_h } metadata).
     return JSON.parse(new TextDecoder().decode(await this.bytes(file))) as T;
   }
 
@@ -99,6 +100,20 @@ export class ModelLoader<TCanvas = CoreCanvas> {
     return { det, detMeta, router: new Router(router), rec: (g) => this.recognizer(g) };
   }
 
+  /**
+   * The model file a script group's recognizer runs. Latin takes its uint8 copy when the
+   * platform says the CPU needs it, unless the caller named their own Latin recognizer and
+   * no uint8 one.
+   */
+  public recognizerFile(group: number): ModelFile {
+    const files = RECOGNIZER_FILES[GROUPS[group]];
+    if (!files.modelU8 || !this.platform.needsU8Weights?.()) return files.model;
+    const models = this.options.models;
+    return models?.[files.model] !== undefined && models[files.modelU8] === undefined
+      ? files.model
+      : files.modelU8;
+  }
+
   private recognizer(group: number): Promise<Recognizer> {
     const loaded = this.recs.get(group);
     if (loaded) return loaded;
@@ -107,14 +122,15 @@ export class ModelLoader<TCanvas = CoreCanvas> {
       if (group !== 0) this.log(`loading ${MODEL_FILES[files.model].name} on first use`);
       try {
         const [model, charset, meta] = await Promise.all([
-          this.model(files.model),
+          this.model(this.recognizerFile(group)),
           this.json<string[]>(files.charset),
-          files.meta ? this.json<{ visual_rtl?: boolean }>(files.meta) : Promise.resolve({}),
+          this.json<RecMeta>(files.meta),
         ]);
         return await Recognizer.create(
           model,
           charset,
-          "visual_rtl" in meta && meta.visual_rtl === true
+          meta,
+          this.platform.constrainedMemory ? WASM_RUN_PIXELS : undefined
         );
       } catch (err) {
         // a failed load is not kept, so the next page tries again

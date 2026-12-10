@@ -80,6 +80,12 @@ export class WebPlatformProvider implements PlatformProvider<CoreCanvas> {
   // InferenceSession contracts; its module type only adds web-specific members.
   public readonly ort = ort as unknown as PlatformProvider["ort"];
 
+  // ONNX Runtime Web is WebAssembly: upstream's WebAssembly build skips the second detection
+  // pass and runs recognizer batches in small runs. A browser cannot read its CPU flags, so
+  // `needsU8Weights` stays unset and the int8 recognizer runs; whether ONNX Runtime Web's
+  // int8 kernels saturate on x86-64 without VNNI is untested.
+  public readonly constrainedMemory = true;
+
   public isCanvas(image: unknown): image is CoreCanvas {
     return (
       typeof image === "object" &&

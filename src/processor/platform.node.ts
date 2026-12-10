@@ -7,11 +7,13 @@ import * as path from "path";
 import { Canvas, CanvasProcessor } from "ppu-ocv/canvas";
 
 import type { CoreCanvas, PlatformProvider, Rgba } from "../core/platform.js";
+import { needsU8Weights } from "./cpu-features.js";
 import { fetchAndCacheResource } from "./model-cache.js";
 
 /** Node and Bun: onnxruntime-node, node canvas decoding, and a disk cache for downloads. */
 export class NodePlatformProvider implements PlatformProvider<CoreCanvas> {
   public readonly ort: PlatformProvider["ort"] = ort;
+  public readonly needsU8Weights: () => boolean = needsU8Weights;
 
   public constructor(private readonly verbose = false) {}
 

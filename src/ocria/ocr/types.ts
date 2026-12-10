@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the OcrResult types in liteparse crates/liteparse/src/ocr/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of the OcrResult types in liteparse crates/liteparse/src/ocr/mod.rs (crates-v2.23.3, Apache-2.0).
 
 import type { Quad } from "./img.js";
 
@@ -23,7 +23,10 @@ export type OcrResult = {
    * bottom-right, bottom-left in the glyphs' upright reading frame.
    */
   polygon?: Quad;
-  /** Measured word boxes in reading order; ocria-nano measures none. */
+  /**
+   * Word boxes in reading order, from the recognizer's word spans. ocria-nano gives them for
+   * upright lines of two or more words; other lines carry none.
+   */
   words: OcrWord[];
   /** The line's rotation in degrees counter-clockwise in [0, 360), when the engine measured it. */
   rotation?: number;

@@ -27,6 +27,9 @@ export class MobilePlatformProvider implements PlatformProvider<CoreCanvas> {
   // and InferenceSession contracts; its module type differs only in extras.
   public readonly ort = ort as unknown as PlatformProvider["ort"];
 
+  // `needsU8Weights` stays unset: devices are arm64, which runs the int8 recognizer exactly
+  // (an x86-64 Android emulator without VNNI may read slightly differently; untested).
+
   public isCanvas(image: unknown): image is CoreCanvas {
     return getPlatform().isCanvas(image);
   }

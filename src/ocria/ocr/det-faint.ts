@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr/ocria/det.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/ocr/ocria/det.rs (crates-v2.23.3, Apache-2.0).
 
 // Faint short-token candidates next to detected lines.
 
@@ -8,22 +8,8 @@ import { f32, totalCmp } from "../rust.js";
 import type { Faint } from "./det.js";
 import { components4 } from "./geometry.js";
 import type { Img, Pt, Quad } from "./img.js";
-
-type Ext = [x0: number, y0: number, x1: number, y1: number];
-
-function quadExt(q: Quad): Ext {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const p of q) {
-    x0 = Math.min(x0, p[0]);
-    y0 = Math.min(y0, p[1]);
-    x1 = Math.max(x1, p[0]);
-    y1 = Math.max(y1, p[1]);
-  }
-  return [x0, y0, x1, y1];
-}
+import type { Ext } from "./page.js";
+import { extent } from "./page.js";
 
 /**
  * Candidate boxes for `Faint` tokens, in `img` pixels. `toImg` maps a
@@ -41,7 +27,7 @@ export function faintBoxes(
 ): Quad[] {
   // a candidate keeps the side margin a detected line has around its text
   const PAD = f32(0.35);
-  const lines = boxes.map(quadExt);
+  const lines = boxes.map(extent);
   // rows: lines that run level, so their box is the row's band
   const rows = lines.filter(
     (l, i) => Math.abs(f32(boxes[i][1][1] - boxes[i][0][1])) <= f32(f32(0.1) * f32(l[2] - l[0]))
@@ -52,7 +38,19 @@ export function faintBoxes(
   for (let i = 0; i < prob.length; i++) weak[i] = prob[i] > thresh ? 1 : 0;
   const cands: Array<[peak: number, q: Quad]> = [];
   for (const comp of components4(weak, pw, ph)) {
-    if (comp.pixels.some((p) => mask[p])) continue;
+    // above the detector's threshold in a line it kept; a region over the threshold whose
+    // component scored under `min_score` was dropped, and is a candidate like any other
+    const inLine = comp.pixels.some((p) => {
+      if (!mask[p]) return false;
+      const x = p % pw;
+      const y = (p - x) / pw;
+      const [px, py] = toImg(x, y);
+      const [qx, qy] = toImg(x + 1, y + 1);
+      const cx = f32(f32(px + qx) / 2);
+      const cy = f32(f32(py + qy) / 2);
+      return lines.some((l) => cx >= l[0] && cx <= l[2] && cy >= l[1] && cy <= l[3]);
+    });
+    if (inLine) continue;
     const [x0, y0] = toImg(comp.x0, comp.y0);
     const [x1, y1] = toImg(comp.x1 + 1, comp.y1 + 1);
     const cy = f32(f32(y0 + y1) / 2);

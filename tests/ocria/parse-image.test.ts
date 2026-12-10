@@ -14,6 +14,7 @@ import { RECOGNIZER_FILES } from "../../src/model-catalogue.js";
 import { readImageDpi } from "../../src/ocria/image-page.js";
 import type { DetMeta } from "../../src/ocria/ocr/engine.js";
 import { OcriaEngine } from "../../src/ocria/ocr/engine.js";
+import type { RecMeta } from "../../src/ocria/ocr/rec.js";
 import { GROUPS, Recognizer, Router } from "../../src/ocria/ocr/rec.js";
 import type { ParseModels } from "../../src/ocria/pipeline/parse-image.js";
 import { parseImage } from "../../src/ocria/pipeline/parse-image.js";
@@ -30,11 +31,10 @@ beforeAll(async () => {
   const recs = await Promise.all(
     GROUPS.map(async (g) => {
       const f = RECOGNIZER_FILES[g];
-      const meta = f.meta ? await loader.json<{ visual_rtl?: boolean }>(f.meta) : {};
       return Recognizer.create(
         await loader.model(f.model),
         await loader.json<string[]>(f.charset),
-        meta.visual_rtl ?? false
+        await loader.json<RecMeta>(f.meta)
       );
     })
   );

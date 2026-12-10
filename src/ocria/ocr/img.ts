@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr/ocria/img.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/ocr/ocria/img.rs (crates-v2.23.3, Apache-2.0).
 
 // Image operations written to OpenCV's portable scalar definitions (pixel-centre
 // mapping, fixed-point interpolation weights, border rules), so the models see

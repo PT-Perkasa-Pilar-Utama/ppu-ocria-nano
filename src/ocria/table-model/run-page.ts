@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs `run_page` and `run_page_framed` (crates-v2.21.2, Apache-2.0): the page-level entry.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs `run_page` and `run_page_framed` (crates-v2.23.3, Apache-2.0): the page-level entry.
 
 // `run_page_framed` is split at the golden checkpoints (units, features, logits,
 // model) into `framedUnits`, `framedFeatures` and `pageModelFromLogits`, so each
@@ -11,12 +11,12 @@ import { charCount, f32 } from "../rust.js";
 import type { ProjSignals } from "../projection/signals.js";
 import type { DecodeOptions } from "./decode.js";
 import type { FUnit, Proj, Rules } from "./features.js";
-import { pairRuleFeatures, unitFeatures } from "./features.js";
+import { pairRuleFeatures, unitFeaturesEx } from "./features.js";
 import type { PageImage } from "./features-raster.js";
-import { pageImageInput } from "./features-raster.js";
+import { pageImageInputWithSide } from "./features-raster.js";
 import type { ImgInput, Logits } from "./net.js";
 import type { TableNet } from "./net-onnx.js";
-import { hasImg } from "./net-onnx.js";
+import { hasImg, imgSide } from "./net-onnx.js";
 import { pageModelFromLogits } from "./page-model.js";
 import type { PageInput } from "./page-input.js";
 import { MAX_UNITS, pageInputRaster } from "./page-input.js";
@@ -70,16 +70,20 @@ export function framedUnits(input: PageInput, sig: ProjSignals | null): FramedUn
 /** The network's inputs: unit features, rule pair features, and the image input when the model reads one. */
 export type FramedFeatures = { feats: Float32Array; pairf: Float32Array; img: ImgInput | null };
 
-/** `unit_features`, `pair_rule_features` and the image input of a framed page. */
+/** What the model's header says about its inputs: the image canvas side and the text feature columns. */
+export type FeatureOptions = { side: number; textFeats: boolean };
+
+/** `unit_features_ex`, `pair_rule_features` and the image input of a framed page. */
 export function framedFeatures(
   fu: readonly FUnit[],
   wh: readonly [number, number],
   rules: Rules | null,
   pageImg: PageImage | null,
-  modelReadsImg: boolean
+  modelReadsImg: boolean,
+  opts: FeatureOptions
 ): FramedFeatures {
   const n = fu.length;
-  const feats = unitFeatures(fu, [f32(wh[0]), f32(wh[1])], rules);
+  const feats = unitFeaturesEx(fu, [f32(wh[0]), f32(wh[1])], rules, opts.textFeats);
   const pairf = rules
     ? pairRuleFeatures(
         fu.map((u) => u.pbox),
@@ -88,9 +92,10 @@ export function framedFeatures(
     : new Float32Array(n * n * 2);
   const img =
     pageImg !== null && modelReadsImg
-      ? pageImageInput(
+      ? pageImageInputWithSide(
           pageImg,
-          fu.map((u) => u.pbox)
+          fu.map((u) => u.pbox),
+          opts.side
         )
       : null;
   return { feats, pairf, img };
@@ -115,7 +120,8 @@ export async function runPageFramed(
     input.wh,
     rules,
     pageImg,
-    hasImg(net) || (layoutNet !== null && hasImg(layoutNet))
+    hasImg(net) || (layoutNet !== null && hasImg(layoutNet)),
+    { side: imgSide(net), textFeats: net.cfg.text_feats === true }
   );
   const n = units.length;
   const logits: Logits = await net.forward(f.feats, f.pairf, n, f.img);
@@ -123,7 +129,8 @@ export async function runPageFramed(
     layoutNet !== null && layoutNet.feat_dim === net.feat_dim
       ? await layoutNet.forward(f.feats, f.pairf, n, f.img)
       : null;
-  return pageModelFromLogits(units, logits, layoutLogits, layoutNet !== null, opt);
+  const ctx = { net, rules, wh: input.wh, ocr: input.ocr, sig };
+  return pageModelFromLogits(units, logits, layoutLogits, layoutNet !== null, opt, ctx);
 }
 
 /**

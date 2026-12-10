@@ -12,10 +12,14 @@ import { join } from "node:path";
 import { imagePage, imageRaster, readImageDpi } from "../../src/ocria/image-page.js";
 import { defaultDecodeOptions } from "../../src/ocria/table-model/decode.js";
 import type { PageImage } from "../../src/ocria/table-model/features-raster.js";
-import { pageImageInput, processRaster } from "../../src/ocria/table-model/features-raster.js";
+import {
+  pageImageInputWithSide,
+  processRaster,
+} from "../../src/ocria/table-model/features-raster.js";
 import { FEAT_DIM } from "../../src/ocria/table-model/features.js";
 import type { PageInput } from "../../src/ocria/table-model/page-input.js";
 import type { PageModel } from "../../src/ocria/table-model/types.js";
+import { imgSide } from "../../src/ocria/table-model/net-onnx.js";
 import { pageModelFromLogits } from "../../src/ocria/table-model/page-model.js";
 import { mainRotation, modelToPage, uprightInput } from "../../src/ocria/table-model/rotate.js";
 import { framedFeatures, framedUnits, runPage } from "../../src/ocria/table-model/run-page.js";
@@ -134,10 +138,14 @@ describe.each(cases)("$name", (c) => {
   });
 
   test("features: units and raster give table.feats exactly", async () => {
+    const net = await loadTableNet();
     const upright = framedInput(c, { rules: c.raster.rules, img: null });
     let im = recordedImage(c);
     if (IS_IMAGE(c.image)) im = processRaster(await pngRaster(c), true, true)[1];
-    const f = framedFeatures(c.fu, upright.wh, c.raster.rules, im, true);
+    const f = framedFeatures(c.fu, upright.wh, c.raster.rules, im, true, {
+      side: imgSide(net),
+      textFeats: net.cfg.text_feats === true,
+    });
     expect(f.feats.length).toBe(c.feats.n * FEAT_DIM);
     // The Fourier columns (21 to 52) are sinf / cosf of the platform's libm; JavaScript rounds
     // the f64 result once, which differs from it by one f32 step in a few values.
@@ -170,9 +178,10 @@ describe.each(cases)("$name", (c) => {
     const net = await loadTableNet();
     const im = (await (async () =>
       processRaster(await pngRaster(c), true, true)[1])()) as PageImage;
-    const input = pageImageInput(
+    const input = pageImageInputWithSide(
       im,
-      c.fu.map((u) => u.pbox)
+      c.fu.map((u) => u.pbox),
+      imgSide(net)
     );
     const l = await net.forward(
       Float32Array.from(c.feats.feats),
@@ -190,11 +199,14 @@ describe.each(cases)("$name", (c) => {
     expect(max).toBeLessThan(1e-3);
   });
 
-  test("decode: recorded logits give table.model", () => {
+  test("decode: recorded logits give table.model", async () => {
+    const net = await loadTableNet();
     const upright = q === null ? c.input : uprightInput(c.input, null, null, q);
     const framed = framedUnits(upright, c.sig);
     if (framed === null) throw new Error("no framed units");
-    const pm = pageModelFromLogits(framed.units, copyLogits(c.logits), null, false, opt);
+    // the rules `runPage` reads: the page's own, or the recorded ones turned upright with it
+    const ctx = { net, rules: c.raster.rules, wh: upright.wh, ocr: upright.ocr, sig: c.sig };
+    const pm = pageModelFromLogits(framed.units, copyLogits(c.logits), null, false, opt, ctx);
     const [w, h] = c.input.wh;
     const got = q === null ? pm : modelToPage(pm, q, w, h);
     const want = recordedModel(c);

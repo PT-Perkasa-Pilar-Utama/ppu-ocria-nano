@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.21.2, Apache-2.0): projection signals for units.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.23.3, Apache-2.0): projection signals for units.
 
 import { roundF32 } from "../rust-extra.js";
 import type { ProjSignalItem, ProjSignals } from "../projection/signals.js";
 import { asInt, charCount, f32, trim } from "../rust.js";
 import type { Proj } from "./features.js";
 import type { PageInput } from "./page-input.js";
-import type { Unit } from "./units.js";
+import type { Unit, UnitWord } from "./units.js";
 
 /**
  * The text the table model's features read for an OCR faint-token read. LayoutNet reads a lone
@@ -60,7 +60,10 @@ export function ocrUnits(input: PageInput, sig: ProjSignals): [Unit[], Array<Pro
       bold: null,
       q: 0,
       minor: false,
-      words: [],
+      // OCR word boxes (when the engine measured them): a line read across a ruled cell
+      // boundary is cut there by the lattice
+      words:
+        it.words.length >= 2 ? it.words.map(([x0, x1, w]): UnitWord => [x0 * sx, x1 * sx, w]) : [],
     });
     proj.push({
       feat_text: it.faint ? faintMask(t) : null,

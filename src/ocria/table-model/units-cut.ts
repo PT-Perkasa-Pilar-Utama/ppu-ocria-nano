@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.21.2, Apache-2.0): cutting a run into units.
+// Port of liteparse crates/liteparse/src/table_model/units.rs (crates-v2.23.3, Apache-2.0): cutting a run into units.
 
+import { isCombiningMark } from "../../pdf/extract/misc.js";
 import { isAlphanumeric } from "../rust.js";
 import { splitWhitespace } from "../rust-extra.js";
 import type { Box4, Ch, Unit, UnitWord } from "./units.js";
@@ -245,6 +246,21 @@ export function cut(chars: readonly FrameCh[], h: number): Unit[] {
   return out;
 }
 
+/** Apostrophes, quotes, commas and periods (`is_mark` of `run_units`), besides combining marks. */
+const MARK_CHARS = new Set(["'", "’", "‘", "ʼ", "`", "´", '"', "“", "”", ",", "."]);
+
+/**
+ * A mark: apostrophes and quotes sit high, commas and periods low, combining marks above or
+ * below. One right after a glyph rides with it, and the glyph after one is placed against the
+ * last other glyph ("Treasurer's" stayed three units, "Treasurer ' s", and the "'s" could land
+ * in another table row; Thai vowel and tone marks split "วันที่" into fake cells).
+ */
+function isMark(x: Ch): boolean {
+  if (x.c.length !== 1) return false;
+  const c = charOf(x.c[0]);
+  return c !== null && (MARK_CHARS.has(c) || isCombiningMark(c));
+}
+
 /** Units of one raw run, built in the reading frame of direction q. */
 export function runUnits(
   chars: readonly Ch[],
@@ -258,11 +274,20 @@ export function runUnits(
   for (const c of chars) {
     const bx = toFrame(c.pb, q, w, h);
     if (cur.length > 0 && !chIsSpace(c)) {
-      const last = cur.findLast(([x]) => !chIsSpace(x));
-      if (last !== undefined) {
-        const bb = last[1];
+      const prev = cur.findLast(([x]) => !chIsSpace(x));
+      const anchor = cur.findLast(([x]) => !chIsSpace(x) && !isMark(x)) ?? prev;
+      if (prev !== undefined && anchor !== undefined) {
+        const pb = prev[1];
+        const bb = anchor[1];
         const hh = Math.max(bb[3] - bb[1], bx[3] - bx[1], 1);
-        if (Math.abs((bx[1] + bx[3]) / 2 - (bb[1] + bb[3]) / 2) > 0.6 * hh || bx[0] < bb[0] - hh) {
+        const rides = isMark(c) && bx[0] >= pb[0] && bx[0] - pb[2] < 0.5 * hh;
+        // the anchor only corrects the height a mark sits at; a step back is measured from
+        // the glyph right before (in a right-to-left run "3.000" read "000 3." when the
+        // digits after the point were measured from the "3")
+        if (
+          !rides &&
+          (Math.abs((bx[1] + bx[3]) / 2 - (bb[1] + bb[3]) / 2) > 0.6 * hh || bx[0] < pb[0] - hh)
+        ) {
           runs.push(cur);
           cur = [];
         }

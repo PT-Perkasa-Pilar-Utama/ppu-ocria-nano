@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.21.2, Apache-2.0): what the model needs from a page.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.23.3, Apache-2.0): what the model needs from a page.
 
 // `page_input` and `attach_render` read an open PDFium page and are not
 // ported: a `PageInput` is built from its serialized shape, with the page

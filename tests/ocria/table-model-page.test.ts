@@ -46,6 +46,7 @@ describe.each(turned)("$name", (c) => {
     const net: TableNet = {
       cfg: { d: 0, layers: 0, heads: 0, pair_d: 0, stack_feats: false, rule_feats: false, img: {} },
       feat_dim: 68,
+      axial: null,
       forward: async () => copyLogits(c.logits),
     };
     const input: PageInput = { ...c.input, rules, img };
@@ -62,6 +63,7 @@ describe("pages the model skips", () => {
   const net: TableNet = {
     cfg: { d: 0, layers: 0, heads: 0, pair_d: 0, stack_feats: false, rule_feats: false, img: {} },
     feat_dim: 68,
+    axial: null,
     forward: async () => {
       throw new Error("the net must not run");
     },

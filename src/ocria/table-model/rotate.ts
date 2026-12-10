@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.21.2, Apache-2.0): pages whose text runs sideways.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs (crates-v2.23.3, Apache-2.0): pages whose text runs sideways.
 
 // A page whose text mostly runs in one rotated direction (a table set sideways) is turned
 // upright first: units, ruling lines and the page image all go into that reading frame, which

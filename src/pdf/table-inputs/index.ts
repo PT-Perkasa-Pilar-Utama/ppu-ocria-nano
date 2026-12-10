@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/{mod.rs,units.rs,features.rs} (crates-v2.21.2, Apache-2.0): page_input, attach_render, pdf_units, char_bold, render_raw.
+// Port of liteparse crates/liteparse/src/table_model/{mod.rs,units.rs,features.rs} (crates-v2.23.3, Apache-2.0): page_input, attach_render, pdf_units, char_bold, render_raw.
 
 // The PDFium half of what the table model needs from a page. The pure half lives in
 // src/ocria/table-model/ (`unitsFromChars`, `processRaster`, `runPage`).
@@ -52,12 +52,17 @@ export function pdfUnits(page: Page): [Unit[], [number, number]] {
       if (u === 0 || ch === "\r" || ch === "\n" || ch === "￾") continue;
       // PDFium reports U+0002 both for a hyphen it found at a line end and for a font that
       // encodes a drawn '-' (often a minus) as code 0x02 with no ToUnicode map. The line-end
-      // hyphen is dropped (a wrapped cell's word break); the real code reads as '-', since
+      // hyphen is a wrapped cell's word break, kept as a SOFT HYPHEN so markdown can rejoin the
+      // word (or print the hyphen before a capital); the real code reads as '-', since
       // dropping it flips the sign of negative table values.
       if (u === 0x02) {
-        if (tp.isHyphen(i)) continue;
-        u = 0x2d;
-        ch = "-";
+        if (tp.isHyphen(i)) {
+          u = 0x00ad;
+          ch = "\u00AD";
+        } else {
+          u = 0x2d;
+          ch = "-";
+        }
       }
       const b = tp.charBox(i);
       if (b === null) continue;
@@ -83,6 +88,7 @@ export function renderRaw(page: Page): RawRaster {
       stride: bmp.stride(),
       bpp: 4,
       buf: bmp.buffer().slice(),
+      dpi: RULES_DPI,
     };
   } finally {
     bmp.destroy();
@@ -105,6 +111,21 @@ export function pageInput(page: Page, withRules: boolean, withImg: boolean): Pag
   const raw =
     withRules || withImg ? { raw: renderRaw(page), rules: withRules, img: withImg } : null;
   return { units, wh, rules: null, ocr, img: null, raw };
+}
+
+/**
+ * `attach_image`: add a page image the caller already has (see `rawRasterFromRgb`) to an input
+ * built without it, instead of a PDFium render. The image must show the whole page in the frame
+ * the units were read in.
+ */
+export function attachImage(
+  input: PageInput,
+  raw: RawRaster,
+  withRules: boolean,
+  withImg: boolean
+): void {
+  if (!(withRules || withImg)) return;
+  input.raw = { raw, rules: withRules, img: withImg };
 }
 
 /** `attach_render`: add the page render to an input built without it. */

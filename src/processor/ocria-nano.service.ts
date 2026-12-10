@@ -8,7 +8,7 @@ import { downloadModels } from "./download-models.js";
 import { NodePlatformProvider } from "./platform.node.js";
 
 /**
- * OCRia-nano-1 for Node.js and Bun.
+ * OCRia-nano for Node.js and Bun.
  *
  * @example
  * ```ts

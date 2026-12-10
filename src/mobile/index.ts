@@ -4,7 +4,7 @@
 /**
  * @module
  *
- * OCRia-nano-1 for React Native (Expo or bare) on iOS and Android.
+ * OCRia-nano for React Native (Expo or bare) on iOS and Android.
  *
  * @example
  * ```ts
@@ -18,7 +18,7 @@
  *
  * The OCRia-nano-1 model files are LlamaIndex's, under the OCRia-nano-1
  * license with use restrictions; they are downloaded at run time. See
- * https://huggingface.co/llamaindex/OCRia-nano-1.
+ * https://huggingface.co/llamaindex/OCRia-nano.
  */
 
 import type { Detection } from "../ocria/ocr/det.js";

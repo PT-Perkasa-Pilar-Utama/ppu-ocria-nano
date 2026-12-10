@@ -7,7 +7,7 @@ import { MODEL_FILES, RECOGNIZER_FILES } from "../model-catalogue.js";
 import { NodePlatformProvider } from "./platform.node.js";
 
 /**
- * Download the OCRia-nano-1 files into the disk cache (~/.cache/ppu-ocria-nano)
+ * Download the OCRia-nano files into the disk cache (~/.cache/ppu-ocria-nano)
  * and check each against its pin, without loading them, so later runs need no
  * network. `layout: false` leaves out LayoutNet (tablenet.onnx, 17 MB).
  */

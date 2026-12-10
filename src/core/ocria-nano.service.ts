@@ -59,7 +59,7 @@ function rgbOf(data: ArrayLike<number>, w: number, h: number): Img {
 }
 
 /**
- * OCRia-nano-1 on one platform. Call `initialize()` once, then `convert()` an
+ * OCRia-nano on one platform. Call `initialize()` once, then `convert()` an
  * image, or run a stage yourself: `detect`, `recognize`. The later stages
  * (merge, projection, LayoutNet, blocks, markdown) are exported functions over
  * `Page.parsed`. Call `destroy()` to release the models.

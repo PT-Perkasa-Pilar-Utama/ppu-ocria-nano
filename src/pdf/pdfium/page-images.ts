@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/page.rs (crates-v2.21.2, Apache-2.0): `Page::image_objects` without image data.
+// Port of liteparse crates/pdfium/src/page.rs (crates-v2.23.3, Apache-2.0): `Page::image_objects` without image data.
 
 import { f32 } from "../../ocria/rust.js";
 import { FPDF_PAGEOBJ_IMAGE, objectBounds } from "./page-paths.js";

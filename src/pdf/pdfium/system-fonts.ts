@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Replaces the system font provider of liteparse crates/pdfium (crates-v2.21.2, Apache-2.0): pdfium's `FPDF_SYSFONTINFO` hook, written in JavaScript.
+// Replaces the system font provider of liteparse crates/pdfium (crates-v2.23.3, Apache-2.0): pdfium's `FPDF_SYSFONTINFO` hook, written in JavaScript.
 
 // A native pdfium finds Arial, Times New Roman and Courier New on the host and substitutes them
 // for the standard-14 fonts a PDF names without embedding (Helvetica, Times-Roman, Courier).

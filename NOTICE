@@ -11,7 +11,7 @@ Copyright LlamaIndex, Inc., licensed under the Apache License, Version 2.0.
 The ported files say so in their headers.
 
 The PDF entry (`ppu-ocria-nano/pdf`) ships pdfium compiled to WebAssembly: the patched
-pdfium of run-llama/pdfium-binaries (release chromium/8172, pdfium 160.0.8172.0), linked
+pdfium of run-llama/pdfium-binaries (release chromium/8193, pdfium 160.0.8193.0), linked
 here with emscripten 3.1.72 (scripts/pdfium/build.sh). pdfium is Copyright The PDFium
 Authors. The licenses of pdfium, of the pdfium-binaries build and of the libraries it
 contains (among them FreeType, ICU, libjpeg-turbo, libpng, OpenJPEG and zlib) are in the

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // Turn collected chars into math-pass glyphs.
 
@@ -10,6 +10,7 @@ import { decode } from "./encodings.js";
 import type { Enc } from "./encodings.js";
 import { TEXT_FAMS, family, fontInfo } from "./fonts.js";
 import { PRE, greek } from "./tables.js";
+import { unicodeMathToTex } from "./unicode-math.js";
 import type { G, RawChar, Role } from "./types.js";
 
 type FamInfo = [fam: string, role: Role | null, enc: Enc | null];
@@ -21,22 +22,30 @@ function isAsciiGraphic(ch: string): boolean {
   return ch >= "!" && ch <= "~";
 }
 
-/** The glyph's text, or null when the glyph is dropped. */
-function glyphText(c: RawChar, enc: Enc | null): string | null {
+/** The glyph's text and role (an OpenType math alphabet gives a plain glyph the math role), or null when the glyph is dropped. */
+function glyphText(
+  c: RawChar,
+  enc: Enc | null,
+  role: Role | null
+): { t: string; role: Role | null } | null {
   // Note: PDFium flags glyphs it could not map; only those are read through the TeX encoding (a
   // ToUnicode'd "{" must stay "{").
   if ("Unicode" in c.text) {
-    return isWhitespace(c.text.Unicode) ? null : c.text.Unicode;
+    const ch = c.text.Unicode;
+    if (isWhitespace(ch)) return null;
+    const mtex = unicodeMathToTex(ch);
+    if (mtex === null) return { t: ch, role };
+    return { t: mtex.startsWith("\\") ? `${PRE}${mtex}` : mtex, role: role ?? "Mi" };
   }
   const code = c.text.Code;
   const ch = charFromU32(code);
   // Note: letters and the ASCII a cmmi font draws as itself stay plain text.
   if (enc === "Oml" && ch !== null && (ASCII_ALPHABETIC.test(ch) || ".,</>".includes(ch))) {
-    return ch;
+    return { t: ch, role };
   }
   const dec = enc === null ? null : decode(enc, code);
-  if (dec !== null) return `${PRE}${dec}`;
-  return ch !== null && isAsciiGraphic(ch) ? ch : null;
+  if (dec !== null) return { t: `${PRE}${dec}`, role };
+  return ch !== null && isAsciiGraphic(ch) ? { t: ch, role } : null;
 }
 
 /** Turn collected chars into math-pass glyphs. */
@@ -52,9 +61,10 @@ export function glyphs(chars: readonly RawChar[], pageH: number): G[] {
       famCache.set(c.font_name, info);
     }
     const [fam, fontRole, enc] = info;
-    const t = glyphText(c, enc);
-    if (t === null || t === "") continue;
-    let role = fontRole;
+    const text = glyphText(c, enc, fontRole);
+    if (text === null || text.t === "") continue;
+    const { t } = text;
+    let { role } = text;
     if (role === null && TEXT_FAMS.includes(fam) && greek(t) !== null) {
       role = "Mi"; // upright capital Greek is set in the roman font
     }

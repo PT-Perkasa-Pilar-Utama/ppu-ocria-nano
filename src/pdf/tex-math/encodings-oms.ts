@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/encodings.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/encodings.rs (crates-v2.23.3, Apache-2.0).
 
 // cmsy (OMS) code table, split from encodings.ts to stay under the file-size cap.
 

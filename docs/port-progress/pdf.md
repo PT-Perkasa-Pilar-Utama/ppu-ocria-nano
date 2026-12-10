@@ -15,7 +15,7 @@ needs `LITEPARSE_FONT_DB_DIR`).
 
 ## Done
 
-- `scripts/pdfium/`: `build.sh` (pinned archive `chromium/8172` with sha256 check, emsdk 3.1.72, writes
+- `scripts/pdfium/`: `build.sh` (pinned archive `chromium/8193` with sha256 check, emsdk 3.1.72, writes
   `.pdfium-build/{pdfium.mjs,pdfium.wasm,licenses/,VERSION}`); `exports.txt` (every `FPDF*`/`FORM_*` call of
   `src/pdf/**` is in it; checked by diffing the used names against the list and the list against the wasm exports).
   Output: wasm 4,034,703 bytes, 203 exports. The first build of the previous session lacked four clip-path exports

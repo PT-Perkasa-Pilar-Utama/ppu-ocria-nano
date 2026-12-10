@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/page_object.rs (crates-v2.21.2, Apache-2.0): the accessors the clip, complexity and table paths use.
+// Port of liteparse crates/pdfium/src/page_object.rs (crates-v2.23.3, Apache-2.0): the accessors the clip, complexity and table paths use.
 
 import type { Library } from "./library.js";
 import type { SegmentKind } from "./page-paths.js";

@@ -32,7 +32,7 @@ await ocr.destroy(); // free the sessions and native memory
 | JavaScript runtime    | Node, Bun, Deno, a browser engine, React Native      | Trusted                                                                                     |
 | ONNX Runtime          | Runs inference (native, WASM or mobile)              | Third-party, pinned                                                                         |
 | `ppu-ocv`             | Image decoding into a canvas                         | First-party sibling, pinned                                                                 |
-| pdfium (WebAssembly)  | PDF parsing and rendering, `/pdf` only               | LiteParse's build (`run-llama/pdfium-binaries` chromium/8172), linked here                  |
+| pdfium (WebAssembly)  | PDF parsing and rendering, `/pdf` only               | LiteParse's build (`run-llama/pdfium-binaries` chromium/8193), linked here                  |
 
 ## Entry points
 

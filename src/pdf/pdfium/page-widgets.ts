@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/page.rs and document.rs (crates-v2.21.2, Apache-2.0): form_widget_text_rects, text_objects_overlap, flatten_form_widgets_for_display, Document::flatten_form_widgets.
+// Port of liteparse crates/pdfium/src/page.rs and document.rs (crates-v2.23.3, Apache-2.0): form_widget_text_rects, text_objects_overlap, flatten_form_widgets_for_display, Document::flatten_form_widgets.
 
 // PDFium's page text API omits the glyphs a form widget paints through its appearance stream
 // until the page is flattened. LiteParse flattens only the widget appearances, only on pages

@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // Math spans of one page: the TeX-page gate, the span pipeline, and which spans get emitted.
 
 import { f32 } from "../../ocria/rust.js";
 import { attachAccents } from "./accents.js";
 import { build } from "./build.js";
-import { gEnc } from "./fonts.js";
+import { gEnc, isOpentypeMathFam } from "./fonts.js";
 import { glyphs } from "./glyphs.js";
 import { foldMax, foldMin, maxSize, median } from "./helpers.js";
 import { lines } from "./lines.js";
 import type { Rule } from "./rule.js";
 import { spansInLine } from "./spans.js";
 import { STAND_IN_FAM } from "./rule.js";
+import { foldBigOps } from "./structures-bigops.js";
 import { fold } from "./structures.js";
 import { hasStructure } from "./types.js";
 import type { G, MathSpan, RawChar } from "./types.js";
@@ -57,6 +58,7 @@ function isTexPage(all: readonly G[]): boolean {
   return all.some(
     (g) =>
       gEnc(g) !== null ||
+      isOpentypeMathFam(g.fam) ||
       g.role === "Bb" ||
       g.role === "Frak" ||
       g.role === "Cal" ||
@@ -75,7 +77,7 @@ export function pageMath(
   // math: Word's Symbol font and table rules elsewhere would otherwise read as math.
   if (!isTexPage(all)) return null;
   const allIdx = all.map((_, i) => i);
-  const live = fold(all, allIdx, rules, pageH);
+  const live = foldBigOps(all, fold(all, allIdx, rules, pageH), pageH);
   const res: MathSpan[] = [];
   for (const ln of lines(all, live)) {
     for (const sp of spansInLine(all, ln)) {

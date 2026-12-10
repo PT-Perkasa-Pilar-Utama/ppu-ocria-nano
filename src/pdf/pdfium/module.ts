@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Replaces liteparse crates/pdfium-sys (crates-v2.21.2, Apache-2.0): the emscripten module of LiteParse's pdfium.
+// Replaces liteparse crates/pdfium-sys (crates-v2.23.3, Apache-2.0): the emscripten module of LiteParse's pdfium.
 
 import type { SystemFont } from "./system-fonts.js";
 

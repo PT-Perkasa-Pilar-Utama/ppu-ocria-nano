@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/encodings.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/encodings.rs (crates-v2.23.3, Apache-2.0).
 
 // TeX math font encodings (OML = cmmi, OMS = cmsy, OMX = cmex, msam): glyph code -> LaTeX, for
 // glyphs PDFium could not map to Unicode.
 
+import { decodeMatha, decodeMathx } from "./encodings-mathabx.js";
 import { decodeOms } from "./encodings-oms.js";
 import { decodeOmx } from "./encodings-omx.js";
 
 /** The fixed encoding a TeX math font follows. */
-export type Enc = "Oml" | "Oms" | "Omx" | "Msam";
+export type Enc = "Oml" | "Oms" | "Omx" | "Msam" | "Matha" | "Mathx";
 
 const OML_GREEK: readonly string[] = [
   "\\Gamma",
@@ -108,5 +109,9 @@ export function decode(enc: Enc, code: number): string | null {
       return decodeOml(code);
     case "Msam":
       return decodeMsam(code);
+    case "Matha":
+      return decodeMatha(code);
+    case "Mathx":
+      return decodeMathx(code);
   }
 }

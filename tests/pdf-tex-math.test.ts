@@ -1,20 +1,24 @@
-// Ports of the `#[cfg(test)]` tests of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2).
+// Ports of the `#[cfg(test)]` tests of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3).
 // structures.rs and encodings.rs have no Rust unit tests; the extra tests at the end pin their
 // public entry points.
 
 import { expect, test } from "bun:test";
 import {
+  alwaysUseCharCode,
   build,
   decode,
   emitted,
   family,
+  foldBigOps,
   fontInfo,
   hasStructure,
   isTexMathFont,
+  lines,
   pageMath,
   ruleFromBox,
   spansInLine,
   trimUnmatchedBrackets,
+  unicodeMathToTex,
 } from "../src/pdf/tex-math/index.js";
 import type { G, MathSpan, RawChar, Role } from "../src/pdf/tex-math/index.js";
 
@@ -126,6 +130,125 @@ test("structure rule keeps plain symbols as text", () => {
   expect(hasStructure(span("\\alpha "))).toBe(false);
   expect(hasStructure(span("x_{i}"))).toBe(true);
   expect(hasStructure(span("\\mathcal{O}(2^{M}\\cdot K)"))).toBe(true);
+  expect(hasStructure(span("\\alpha \\in \\Phi "))).toBe(true);
+  expect(hasStructure(span("\\log P(z) = \\log |P(z)|"))).toBe(true);
+  expect(hasStructure(span("0.11 ± 0.02"))).toBe(false);
+});
+
+test("leading sentence punctuation stays outside math", () => {
+  // "word. x_1": leading period before math must not be sucked in.
+  const all = [
+    glyph("d", null, "CMR", 10, 100, 0, 6),
+    glyph(".", null, "CMR", 10, 100, 6, 9),
+    glyph("x", "Mi", "CMMI", 10, 100, 12, 18),
+    glyph("1", null, "CMR", 7, 98, 18, 22),
+  ];
+  expect(spansInLine(all, [0, 1, 2, 3])).toEqual([[2, 3]]);
+});
+
+test("bridges equals, an upper-case left side and a bold argument", () => {
+  // "TOL = x_1" and "f(x)" where x is bold CMBX
+  const all = [
+    glyph("T", null, "CMR", 10, 100, 0, 7),
+    glyph("O", null, "CMR", 10, 100, 7, 14),
+    glyph("L", null, "CMR", 10, 100, 14, 20),
+    glyph("=", null, "CMR", 10, 100, 24, 31),
+    glyph("x", "Mi", "CMMI", 10, 100, 35, 41),
+    glyph("1", null, "CMR", 7, 98, 41, 45),
+  ];
+  expect(spansInLine(all, [0, 1, 2, 3, 4, 5])).toEqual([[0, 1, 2, 3, 4, 5]]);
+
+  const all2 = [
+    glyph("f", "Mi", "CMMI", 10, 100, 0, 6),
+    glyph("(", null, "CMR", 10, 100, 6.5, 10),
+    glyph("x", null, "CMBX", 10, 100, 10, 16),
+    glyph(")", null, "CMR", 10, 100, 16, 19.5),
+  ];
+  expect(spansInLine(all2, [0, 1, 2, 3])).toEqual([[0, 1, 2, 3]]);
+});
+
+test("foldBigOps attaches limits", () => {
+  const all = [
+    glyph("\0\\sum", "Ex", "CMEX", 10, 100, 20, 34),
+    glyph("i", "Mi", "CMMI", 7, 88, 20, 23),
+    glyph("=", null, "CMR", 7, 88, 23, 28),
+    glyph("1", null, "CMR", 7, 88, 28, 32),
+    glyph("d", "Mi", "CMMI", 7, 113, 25, 29),
+  ];
+  // Realistic ink boxes around the sum glyph (page height 800).
+  all[0].top = 800 - 110;
+  all[0].bottom = 800 - 94;
+  const live = foldBigOps(all, [0, 1, 2, 3, 4], 800);
+  expect(live.length).toBe(1);
+  expect(all[live[0]].t).toBe("\0\\sum_{i=1}^{d}");
+});
+
+test("mathabx decodes raw slots and flags the char code", () => {
+  expect(alwaysUseCharCode("IVSNAB+TeX-matha10")).toBe(true);
+  expect(alwaysUseCharCode("KJSWVS+TeX-mathx10")).toBe(true);
+  expect(alwaysUseCharCode("ABCDEF+CMMI10")).toBe(false);
+  expect(fontInfo("TEX-MATHA")).toEqual(["Sy", "Matha"]);
+  expect(fontInfo("TEX-MATHX")).toEqual(["Ex", "Mathx"]);
+  expect(decode("Matha", 0x70)).toBe("(");
+  expect(decode("Matha", 0x10)).toBe("=");
+  expect(decode("Matha", 0xd1)).toBe("\\to");
+  expect(decode("Matha", 0x50)).toBe("\\in");
+  expect(decode("Mathx", 0xb0)).toBe("\\sum");
+});
+
+test("Unicode math alphanumerics decode to TeX", () => {
+  expect(unicodeMathToTex("𝛼")).toBe("\\alpha");
+  expect(unicodeMathToTex("𝐸")).toBe("E");
+  expect(unicodeMathToTex("𝑽")).toBe("\\mathbf{V}");
+  expect(unicodeMathToTex("𝑥")).toBe("x");
+  expect(unicodeMathToTex("a")).toBeNull();
+});
+
+test("bridges bold and italic single variables in the grow loop", () => {
+  // U(x; \theta) where x is CMBX bold
+  const all = [
+    glyph("U", "Mi", "CMMI", 10, 100, 0, 7),
+    glyph("(", null, "CMR", 10, 100, 7.5, 11),
+    glyph("x", null, "CMBX", 10, 100, 11.5, 17),
+    glyph(";", null, "CMR", 10, 100, 17.5, 20.5),
+    glyph("θ", "Mi", "CMMI", 10, 100, 22, 27),
+    glyph(")", null, "CMR", 10, 100, 27.5, 31),
+  ];
+  expect(spansInLine(all, [0, 1, 2, 3, 4, 5])).toEqual([[0, 1, 2, 3, 4, 5]]);
+  // x_0 \in B where x and B are NimbusRomNo9L-ReguItal
+  const all2 = [
+    glyph("x", null, "NIMBUSROMNO9L-REGUITAL", 10, 100, 0, 5),
+    glyph("0", null, "CMR", 7, 98, 5.2, 8.5),
+    glyph("∈", "Sy", "CMSY", 10, 100, 11, 17),
+    glyph("B", null, "NIMBUSROMNO9L-REGUITAL", 10, 100, 19.5, 26),
+  ];
+  expect(spansInLine(all2, [0, 1, 2, 3])).toEqual([[0, 1, 2, 3]]);
+});
+
+// Behaviour of the OpenType math families and the script re-attachment added with them.
+
+test("OpenType math fonts take the math role and make a TeX page", () => {
+  expect(fontInfo("XITSMATH-REGULAR")).toEqual(["Mi", null]);
+  expect(fontInfo("LATINMODERNMATH")).toEqual(["Mi", null]);
+  expect(fontInfo("TEXGYREPAGELLAMATH")).toEqual(["Mi", null]);
+  expect(fontInfo("STIXMATHCALLIGRAPHY")).toEqual(["Cal", null]);
+  expect(fontInfo("BOONDOXDOUBLESTRUCK")).toEqual(["Bb", null]);
+  expect(isTexMathFont("ABCDEF+LatinModernMath-Regular")).toBe(true);
+  expect(isTexMathFont("ABCDEF+Times-Roman")).toBe(false);
+});
+
+test("an orphan script row joins the baseline it hangs from", () => {
+  // The 8 pt ^T clears 0.85 * body (body is 9 pt) so it opens its own row, but it is under 0.9 of
+  // the 10 pt parent row and sits inside its x-range: it belongs to that row.
+  const all = [
+    glyph("A", "Mi", "CMMI", 10, 100, 0, 7),
+    glyph("B", "Mi", "CMMI", 9, 100, 7, 13),
+    glyph("C", "Mi", "CMMI", 9, 100, 13, 19),
+    glyph("D", "Mi", "CMMI", 9, 100, 19, 25),
+    glyph("E", "Mi", "CMMI", 9, 100, 25, 31),
+    glyph("T", null, "CMR", 8, 104, 31, 35),
+  ];
+  expect(lines(all, [0, 1, 2, 3, 4, 5])).toEqual([[0, 1, 2, 3, 4, 5]]);
 });
 
 // Entry points that have no Rust unit test.

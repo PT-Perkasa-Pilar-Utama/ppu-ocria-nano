@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // Data shapes of the math pass: what PDFium reported per glyph, the glyph the pass works on, and
 // the span it emits. Field names stay snake_case so the extract glue mirrors the Rust.
 
-import { f32 } from "../../ocria/rust.js";
+import { f32, isAlphanumeric, trim } from "../../ocria/rust.js";
 import type { Enc } from "./encodings.js";
 
 /** What PDFium reported for one glyph's text. */
@@ -71,14 +71,77 @@ const MARKS: readonly string[] = [
 ];
 
 /**
+ * Relations, arrows, big operators and delimiters that make a span an equation even without
+ * scripts. Each ends in a space (the TeX the pass emits puts one after a command), except the
+ * operators that take limits.
+ */
+const REL_OPS: readonly string[] = [
+  "\\in ",
+  "\\notin ",
+  "\\leq ",
+  "\\geq ",
+  "\\neq ",
+  "\\approx ",
+  "\\simeq ",
+  "\\equiv ",
+  "\\subset ",
+  "\\subseteq ",
+  "\\supset ",
+  "\\supseteq ",
+  "\\to ",
+  "\\leftarrow ",
+  "\\leftrightarrow ",
+  "\\Rightarrow ",
+  "\\Leftarrow ",
+  "\\Leftrightarrow ",
+  "\\mapsto ",
+  "\\forall ",
+  "\\exists ",
+  "\\sum",
+  "\\prod",
+  "\\int",
+  "\\oint",
+  "\\nabla ",
+  "\\partial ",
+  "\\langle ",
+  "\\rangle ",
+  "\\cdots ",
+  "\\otimes ",
+  "\\oplus ",
+  "\\triangleq ",
+];
+
+/** An equality with a command, or a bracketed function or index, on either side. */
+function isEquation(trimmed: string): boolean {
+  const eq = trimmed.indexOf("=");
+  if (eq < 0) return false;
+  const lhs = trim(trimmed.slice(0, eq));
+  const rhs = trim(trimmed.slice(eq + 1));
+  const hasFnOrCmd =
+    trimmed.includes("\\") ||
+    (lhs.includes("(") && lhs.includes(")")) ||
+    (rhs.includes("(") && rhs.includes(")")) ||
+    (lhs.includes("[") && lhs.includes("]")) ||
+    (rhs.includes("[") && rhs.includes("]"));
+  return lhs !== "" && rhs !== "" && hasFnOrCmd;
+}
+
+/**
  * Whether the span carries structure plain text can't show: scripts, fractions, roots, accents,
- * or a math alphabet. Note: a lone ± or μ (or plain Greek) stays text, so table cells like
- * "0.11 ± 0.02" keep their form.
+ * a math alphabet, or a relation between terms (`\alpha \in \Phi`, `\log P(z) = ...`). Note: a lone
+ * ± or μ (or plain Greek) stays text, so table cells like "0.11 ± 0.02" keep their form.
  */
 export function hasStructure(span: MathSpan): boolean {
-  return (
-    span.tex.includes("_") || span.tex.includes("^") || MARKS.some((m) => span.tex.includes(m))
-  );
+  if (span.tex.includes("_") || span.tex.includes("^") || MARKS.some((m) => span.tex.includes(m))) {
+    return true;
+  }
+  const trimmed = trim(span.tex);
+  if (REL_OPS.some((op) => span.tex.includes(op))) {
+    // Require at least one other token besides the operator itself.
+    const stripped = REL_OPS.reduce((acc, op) => acc.replaceAll(trim(op), ""), trimmed);
+    if (Array.from(stripped).some(isAlphanumeric)) return true;
+  }
+  return isEquation(trimmed);
 }
 
 export type Role = "Mi" | "Sy" | "Bb" | "Ex" | "Frak" | "Scr" | "Cal";

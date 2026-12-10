@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the merge-state and failure-policy tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0).
+// Port of the merge-state and failure-policy tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0).
 
 // The Rust failure-policy tests run a failing engine through the task pool.
 // Here the outcome the pool yields for a failing engine (no results, the
@@ -8,6 +8,7 @@
 
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
+import type { OcrResult } from "../../src/ocria/ocr/types.js";
 import { LiteParseError, mergeOcrResults, OcrMergeState } from "../../src/ocria/ocr-merge/index.js";
 import { textItem } from "../../src/ocria/types/text-item.js";
 import { canon } from "./parse-golden.js";
@@ -17,6 +18,7 @@ import {
   makeLowCoveragePage,
   makeNativeTextPage,
   mergeOutcome,
+  ocrResult,
 } from "./ocr-merge-builders.test.js";
 
 const HEALTHY = [
@@ -289,5 +291,37 @@ describe("native text", () => {
     ];
     mergeOcrResults([page], [outcome], false, false);
     expect(page.text_items.map((i) => i.text)).toEqual([...HEALTHY, "Recovered line"]);
+  });
+
+  // Pictures on a born-digital page read as junk: low confidence, a lone CJK glyph, or a short
+  // fragment in a script the page does not use.
+  test("picture junk is dropped from a page with native text", () => {
+    const junk = (text: string, confidence: number, y: number): OcrResult => ({
+      ...ocrResult(text, [100, y, 160, y + 10]),
+      confidence,
+    });
+    const run = (results: OcrResult[], hasNative: boolean): string[] => {
+      const page = makeNativeTextPage(1);
+      const outcome = mergeOutcome(1);
+      outcome.dpi = 72;
+      outcome.has_native_text = hasNative;
+      outcome.results = results;
+      mergeOcrResults([page], [outcome], false, false);
+      return page.text_items.slice(1).map((i) => i.text);
+    };
+    const results = [
+      junk("L BB A00", 0.5, 100),
+      junk("\u96f6", 0.97, 120),
+      junk("\u0905\u0906\u0907", 0.9, 140),
+      junk("Logo text", 0.85, 160),
+    ];
+    expect(run(results, true)).toEqual(["Logo text"]);
+    // the confidence rule needs native text; a fragment in a script the page lacks goes on any
+    // page (CJK counts as foreign to a Latin page)
+    expect(run(results, false)).toEqual(["L BB A00", "Logo text"]);
+    // CJK read in three results is a script of the page, so only the lone-glyph rule is left
+    const cjk = [0, 1, 2].map((i) => junk("\u96f6", 0.97, 100 + i * 20));
+    expect(run(cjk, true)).toEqual([]);
+    expect(run(cjk, false)).toEqual(["\u96f6", "\u96f6", "\u96f6"]);
   });
 });

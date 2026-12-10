@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): the pixel-to-page-point closures of merge_ocr_outcomes.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): the pixel-to-page-point closures of merge_ocr_outcomes.
 
 import type { Quad } from "../ocr/img.js";
 import { f32 } from "../rust.js";

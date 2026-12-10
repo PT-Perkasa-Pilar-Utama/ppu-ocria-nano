@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): merge_ocr_outcomes.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): merge_ocr_outcomes.
 
 import type { OcrResult } from "../ocr/types.js";
 import { f32 } from "../rust.js";
@@ -17,10 +17,11 @@ import {
   PARTIAL_NATIVE_COVERAGE,
 } from "./filters.js";
 import { garbledScope } from "./garbled-scope.js";
-import { isUnusableNative, pageHasSparseNativeText } from "./native.js";
+import { isOblique, isUnusableNative, pageHasSparseNativeText } from "./native.js";
 import { PageFrame } from "./page-frame.js";
 import type { PageBox } from "./page-frame.js";
 import { hypotF32, roundF32, splitWhitespace } from "../rust-extra.js";
+import { hasNativeCjk, isForeignFragment, isLoneCjk, pageScripts } from "./picture-junk.js";
 import type { OcrMergeState } from "./state.js";
 import type { PageOcrOutcome } from "./types.js";
 
@@ -29,6 +30,7 @@ function nativesInside(natives: readonly TextItem[], ocr: PageBox): number[] {
   const [x, y, w, h] = ocr;
   const inside: number[] = [];
   natives.forEach((it, i) => {
+    if (isOblique(it)) return;
     const cx = f32(it.x + f32(it.width / 2));
     const cy = f32(it.y + f32(it.height / 2));
     if (cx >= x && cx <= f32(x + w) && cy >= y && cy <= f32(y + h)) inside.push(i);
@@ -120,6 +122,8 @@ function mergeOutcome(
   // bounding boxes touched within tolerance to suppress each other, dropping every
   // second line on scanned pages.
   const nativeCount = page.text_items.length;
+  const nativeCjk = hasNativeCjk(page.text_items);
+  const scripts = pageScripts(page.text_items, results);
   // Kept native items an OCR line superseded on a partial page (see `partial`).
   const superseded = Array.from({ length: nativeCount }, () => false);
   // A skewed scan: when all of the page's text is OCR, rotate the items upright about the
@@ -139,6 +143,19 @@ function mergeOutcome(
     const [ocrX, ocrY, ocrW, ocrH] = box;
     const rotation = ocrRotation(r);
 
+    // Pictures on a born-digital page (logos, toolbar icons, bullets) read as junk:
+    // "eEE", "L BB A00", "중5도을::동" come back under 0.6 while real picture text reads
+    // above 0.8, and a lone CJK glyph on a page with no CJK text is an icon ("零" for a
+    // bullet star, read at 0.97). Likewise a short reading in a script the page's text
+    // doesn't use: icons and textures read as Devanagari, Thai or Telugu fragments.
+    if (
+      (outcome.has_native_text &&
+        !partial &&
+        (r.confidence < f32(0.6) || (!nativeCjk && isLoneCjk(r.text)))) ||
+      isForeignFragment(r.text, scripts)
+    ) {
+      continue;
+    }
     // On pages that already have native text, OCR only enriches: a bar-shaped single
     // glyph is a table border / rule misread (Tesseract reads vertical rules as `|`/`I`),
     // and a result with no letters or digits is decoration. Both would otherwise be glued

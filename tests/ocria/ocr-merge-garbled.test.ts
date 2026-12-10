@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the garble tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0).
+// Port of the garble tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0).
 
 import { describe, expect, test } from "bun:test";
 
+import { EncodingSlips } from "../../src/ocria/ocr-merge/encoding-slips.js";
 import {
   controlChars,
   controlsAreGarbled,
   isSymbolFont,
+  unmappedAreGarbled,
+  unmappedChars,
 } from "../../src/ocria/ocr-merge/garble-signals.js";
 import {
   garbledScope,
@@ -106,6 +109,45 @@ describe("garble signals", () => {
     expect(countLettersAndVowels("trường")).toEqual([6, 2]);
     // Non-Latin scripts still contribute nothing.
     expect(countLettersAndVowels("مرحبا こんにちは")).toEqual([0, 0]);
+  });
+});
+
+describe("EncodingSlips", () => {
+  // Text in the wrong code page or in visual order is all valid letters; `EncodingSlips`
+  // tells it from clean text in the same scripts.
+  const pageOf = (line: string): string => Array.from({ length: 12 }, () => line).join(" ");
+  test("flags wrong code page text", () => {
+    const garbled = [
+      // Cyrillic (CP1251) read as Latin-1
+      "Ìîíòàæ êîíâåêòîðà Ýòîò êîíâåêòîð ìîæåò áûòü óñòàíîâëåí â ëþáîì ïîìåùåíèè",
+      // glyph codes read as Arabic code points
+      "ٞ٭وٴى، س٫ٟى اق آس٧ب٨ ثفسف ٦ب ْف٬ ا٪ؽاق ٖفآ٨ ٦دۇٴؽ ؼـس٭ـٮ",
+      "أكٜق كٚ٤ ػٖ ٞٓهلٚ ٖٓ حَُٜحع حُيحثَ ك٢ كِٔطٖ٤",
+      // dammatan standing in for a letter inside words
+      "لغه انجلٌزٌة تٌحرري اٌلتقدر المجموع تعبٌر شفوى",
+      // Cyrillic with the high byte lost
+      "?@>2545=8S B5:CM53> 8 ?@> G=>3> :>=B@>;S >A2>5=8S 48AF8?;8=O 8 D>@ 20=8S >1M8E",
+      // Arabic in visual order, each word back to front
+      "في نم ةئفلا هذه ةيعون ةديج ةيلاع",
+    ];
+    for (const g of garbled) expect(EncodingSlips.of(pageOf(g)).garbled()).toBe(true);
+  });
+
+  test("keeps clean text in the same scripts", () => {
+    const clean = [
+      "Монтаж конвектора. Этот конвектор может быть установлен в любом помещении.",
+      "Événement créé à l'été : élève, théâtre, déjà réglé, frère aîné, où ça ?",
+      "Tiếng Việt có rất nhiều dấu: được, đã, đến, để, là, và, các, những, một",
+      "وزيادة على هذا، لم يعالج الفضيل قضايا وطنه فحسب، فقد كان غيره متأثرا",
+      "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+      "پس از هبوط نطفه های بشری و همراه شدن آب حیات در سال ۱۳۹۹ و ۲۵٪ بود",
+      "ΕΛΛΗΝΙΚΗ ΔΗΜΟΚΡΑΤΙΑ ΝΟΜΟΣ ΗΜΑΘΙΑΣ ΔΗΜΟΣ ΗΡΩΙΚΗΣ ΠΟΛΕΩΣ ΝΑΟΥΣΑΣ",
+      "كتابٌ جديدٌ في بيتٍ قديمٍ، وهذا علمٌ نافعٌ لكل طالبٍ مجتهدٍ في مدرسةٍ",
+      // a gene list and scope settings: dense in `;` and `=`, yet under the share
+      "cg0456 chr4 RP11-783N5.1;TAPT1;TAPT1 0.72 TSS1500;Body Island VIN=5V/div " +
+        "Time=1ms/div load step T=50 and T=100 for the channels listed above",
+    ];
+    for (const c of clean) expect(EncodingSlips.of(pageOf(c)).garbled()).toBe(false);
   });
 });
 
@@ -208,6 +250,59 @@ describe("garbled_scope", () => {
     const found = misreadGlyphs("maGor OecutiMe horiQon va!í");
     expect(found.map((m) => m.ch).join("")).toBe("GMQ!");
     expect(found[0].word).toBe("magor");
+  });
+
+  test("a code table is clean", () => {
+    // A bus timetable / pinout: almost every letter is in a station code or a signal name, so
+    // the raw vowel ratio sits under the garble floor though the text layer is clean.
+    const rows = [
+      "Trip Duty Duty Bus CT CLTN CLTN HCKC HCKC DALS BALP ESXR ISLNH BLBY TCTR",
+      "No. Start End Run KR S KR AR GR JC HS SN S SQ SG",
+      "J2320 J2520 D902 DG04 DF17 D410 CE15 CE08 CD01 8104 8221 0C07 0C08",
+      "VDD_HV VSS_HV VDD_LV VSS_LV PC[13] PC[12] PH[10] PE[12] PCIR PCIR HPCR VCSN",
+      "137 442 442 227 1034 1044 1053 1055 1101 1105 1109 1116 1129 1134",
+    ];
+    const page = makeFontPage(rows.map((t): [string, string] => ["Helvetica", t]));
+    expect(garbledScope(page).kind).toBe("None");
+    expect(pageIsGarbled(page)).toBe(false);
+  });
+
+  test("a mojibake font alone is flagged", () => {
+    const page = makeFontPage([
+      ...healthy(),
+      ["Pragmatica", "Ìîíòàæ êîíâåêòîðà Ýòîò êîíâåêòîð ìîæåò áûòü óñòàíîâëåí â ëþáîì ïîìåùåíèè"],
+    ]);
+    const scope = garbledScope(page);
+    if (scope.kind !== "Fonts") throw new Error("expected the mojibake font alone to be flagged");
+    expect(scope.fonts.has("Pragmatica")).toBe(true);
+    expect(scope.fonts.has("Helvetica")).toBe(false);
+  });
+
+  test("a page mostly in another script is not judged by its few Latin words", () => {
+    // Not in the Rust tests: pins the `total_other <= total_letters` guard.
+    const cyrillic = "Монтаж конвектора. Этот конвектор может быть установлен в любом помещении.";
+    const lowVowel = "rhythm crypts glyphs tryst lynx myrrh nymphs psych";
+    const page = makeFontPage([
+      ["Arial", `${cyrillic} ${cyrillic}`],
+      ["Arial", lowVowel],
+    ]);
+    // the Latin words alone are over the garble floor, and they are not the page's script
+    expect(ratioIsGarbled(...countLettersAndVowels(lowVowel))).toBe(true);
+    expect(garbledScope(page).kind).toBe("None");
+  });
+
+  test("a page of unmapped glyphs is garbled, a stray bullet is not", () => {
+    expect(unmappedChars("a \uFFFD\uE001 b")).toEqual([2, 4]);
+    expect(unmappedAreGarbled(2, 4)).toBe(false);
+    const page = makeFontPage([
+      ["Arial", "\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD \uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD"],
+      ...healthy(),
+    ]);
+    const scope = garbledScope(page);
+    if (scope.kind !== "Fonts") throw new Error("expected the unmapped font to be flagged");
+    expect(scope.fonts.has("Arial")).toBe(true);
+    const bullet = makeFontPage([...healthy(), ["Dingbats2", "\uF0B7 item"]]);
+    expect(garbledScope(bullet).kind).toBe("None");
   });
 
   test("a small low-vowel font does not flag a healthy page", () => {

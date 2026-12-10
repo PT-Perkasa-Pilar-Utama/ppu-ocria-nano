@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the filter and polygon tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0).
+// Port of the filter and polygon tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0).
 
 import { describe, expect, test } from "bun:test";
 
@@ -12,10 +12,21 @@ import {
   overlapsExistingText,
 } from "../../src/ocria/ocr-merge/filters.js";
 import { scriptIntrusions } from "../../src/ocria/ocr-merge/garble-signals.js";
-import { isUnusableNative } from "../../src/ocria/ocr-merge/native.js";
+import {
+  isOblique,
+  isUnusableNative,
+  pageHasSparseNativeText,
+} from "../../src/ocria/ocr-merge/native.js";
+import {
+  isCjk,
+  isForeignFragment,
+  isLoneCjk,
+  pageScripts,
+} from "../../src/ocria/ocr-merge/picture-junk.js";
+import { textItem } from "../../src/ocria/types/text-item.js";
 import { utf8Len } from "../../src/ocria/rust-extra.js";
 import { scriptOf } from "../../src/ocria/ocr-merge/script-of.js";
-import { makeItem } from "./ocr-merge-builders.test.js";
+import { makeBlankPage, makeItem, ocrResult } from "./ocr-merge-builders.test.js";
 
 type Poly = Array<[number, number]>;
 
@@ -203,5 +214,90 @@ describe("helpers", () => {
     expect(scriptOf("\u0f40")).toBe(0xf00);
     // unlisted scripts share one id
     expect(scriptOf("\u{1F600}")).toBe(2);
+  });
+});
+
+function rotated(
+  text: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rotation: number
+): ReturnType<typeof textItem> {
+  return textItem({ text, x, y, width: w, height: h, rotation });
+}
+
+describe("oblique native text", () => {
+  test("oblique means off every quarter turn", () => {
+    for (const r of [0, 1.5, 12, 88, 90, 180, 270, 348, 359, -12, -90, -450]) {
+      expect(isOblique(rotated("a", 0, 0, 1, 1, r))).toBe(false);
+    }
+    for (const r of [30, 45, 135, 315, 330, -45, -315]) {
+      expect(isOblique(rotated("a", 0, 0, 1, 1, r))).toBe(true);
+    }
+  });
+
+  // A diagonal watermark's box spans the page; OCR lines under it are not duplicates of it.
+  test("does not block OCR lines", () => {
+    const watermark = [rotated("WATERMARK", -100, 0, 600, 600, 315)];
+    expect(overlapsExistingText(watermark, 50, 200, 150, 12, 2)).toBe(false);
+    expect(nativeWidthCoverage(watermark, 50, 200, 150, 12)).toBe(0);
+    const level = [rotated("HEADER", -100, 0, 600, 600, 0)];
+    expect(overlapsExistingText(level, 50, 200, 150, 12, 2)).toBe(true);
+  });
+
+  // A scan carrying a diagonal watermark and a short header line as native text: the
+  // watermark's box must not make the text layer look like it covers the page.
+  test("does not count as coverage", () => {
+    const page = makeBlankPage(1);
+    page.page_width = 600;
+    page.page_height = 800;
+    page.text_items = [
+      rotated("WATERMARK ACADEMY", 50, 250, 470, 300, 330),
+      rotated("Notes and more notes at a site", 60, 780, 460, 20, 0),
+    ];
+    expect(pageHasSparseNativeText(page)).toBe(true);
+    // with the watermark counted, the page would read as covered (470 * 300 / 480000 > 0.15)
+    page.text_items[0].rotation = 0;
+    expect(pageHasSparseNativeText(page)).toBe(false);
+  });
+});
+
+describe("picture junk", () => {
+  test("isCjk and isLoneCjk", () => {
+    expect(isCjk("零")).toBe(true);
+    expect(isCjk("あ")).toBe(true);
+    expect(isCjk("한")).toBe(true);
+    expect(isCjk("a")).toBe(false);
+    expect(isLoneCjk("零")).toBe(true);
+    expect(isLoneCjk(" 零 星 ")).toBe(true);
+    expect(isLoneCjk("零星日")).toBe(false);
+    expect(isLoneCjk("零a")).toBe(false);
+    expect(isLoneCjk("  ")).toBe(false);
+  });
+
+  test("isForeignFragment flags short readings in a script the page does not use", () => {
+    const latinPage = new Set<number>([0]);
+    // a Devanagari fragment on a page with no Devanagari text
+    expect(isForeignFragment("अआइ", latinPage)).toBe(true);
+    // the page's own script, Latin, and long readings stay
+    expect(isForeignFragment("अआइ", new Set([0, scriptOf("अ")]))).toBe(false);
+    expect(isForeignFragment("hello", latinPage)).toBe(false);
+    expect(isForeignFragment("अआइईउऊऋएऐओऔक", latinPage)).toBe(false);
+    // a token mixing two non-Latin scripts is junk whatever the page has
+    expect(isForeignFragment("ব๔েู", new Set())).toBe(true);
+    // a short foreign reading needs a known page script to be judged against
+    expect(isForeignFragment("अआइ", new Set())).toBe(false);
+  });
+
+  test("pageScripts adds scripts the OCR reads repeatedly", () => {
+    const natives = [textItem({ text: "hello world" })];
+    const one = [ocrResult("अआइ", [0, 0, 1, 1])];
+    expect([...pageScripts(natives, one)]).toEqual([0]);
+    const three = [one[0], one[0], one[0]];
+    expect(pageScripts(natives, three).has(scriptOf("अ"))).toBe(true);
+    const long = [ocrResult("अआइईउऊऋएऐओऔकखगघङचछजझञटठ", [0, 0, 1, 1])];
+    expect(pageScripts([], long).has(scriptOf("अ"))).toBe(true);
   });
 });

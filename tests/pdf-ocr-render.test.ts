@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// The `#[cfg(test)]` tests of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2) for the
-// parts ported under src/pdf/ocr-render/: despeckle, fitting_dpi and uncovered_path_area.
+// The `#[cfg(test)]` tests of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3) for the
+// parts ported under src/pdf/ocr-render/: despeckle, fitting_dpi, mask_native_text and uncovered_path_area.
 
 import { describe, expect, test } from "bun:test";
 
+import type { Page } from "../src/ocria/types/page.js";
 import { textItem } from "../src/ocria/types/text-item.js";
 import {
   UNCOVERED_VECTOR_AREA_THRESHOLD,
   uncoveredPathArea,
 } from "../src/pdf/ocr-render/complexity.js";
 import { despeckle } from "../src/pdf/ocr-render/despeckle.js";
-import { fittingDpi } from "../src/pdf/ocr-render/render.js";
+import { fittingDpi, maskNativeText } from "../src/pdf/ocr-render/render.js";
 import type { ImageBounds } from "../src/pdf/pdfium/page-images.js";
 
 /** A 1-inch square 300 dpi grey raster: white, with 2x2 px dots every 8 px. */
@@ -119,5 +120,27 @@ describe("uncoveredPathArea", () => {
     expect(uncoveredPathArea([pb(10, 10, 8, 8), pb(10, 30, 8, 8)], [])).toBeLessThan(
       UNCOVERED_VECTOR_AREA_THRESHOLD
     );
+  });
+});
+
+describe("maskNativeText", () => {
+  // The OCR raster keeps the pixels under an oblique item; level text is blanked as before.
+  test("leaves oblique native text alone", () => {
+    const page: Page = {
+      page_number: 1,
+      page_width: 10,
+      page_height: 10,
+      text_items: [
+        textItem({ text: "WATERMARK", x: 0, y: 0, width: 10, height: 10, rotation: 45 }),
+        textItem({ text: "level", x: 0, y: 0, width: 2, height: 2, rotation: 0 }),
+      ],
+      graphics: [],
+      struct_nodes: [],
+      image_refs: [],
+    };
+    const pixels = new Uint8Array(10 * 10 * 3);
+    maskNativeText(pixels, 10, 10, page);
+    expect(pixels[0]).toBe(255); // level text is masked
+    expect(pixels[(9 * 10 + 9) * 3]).toBe(0); // the watermark's box is not
   });
 });

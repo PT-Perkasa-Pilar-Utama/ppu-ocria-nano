@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the test helpers in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0).
+// Port of the test helpers in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0).
 
 // Shared builders for the ocr-merge unit tests. The file name matches the
 // ocr-merge test glob, so the folder's tests find it; it holds no tests.

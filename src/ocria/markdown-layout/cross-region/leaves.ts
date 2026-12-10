@@ -121,9 +121,11 @@ export function sideProseMetrics(
   return [f32(medWidth / sideWidth), f32(sumH / Math.max(f32(y1 - y0), 1.0))];
 }
 
+const HAS_ASCII_DIGIT = /[0-9]/;
+
 /** A leaf of codes or values: digits on every line and a large share of digits overall. */
 export function isCodeLeaf(lines: readonly ProjectedLine[]): boolean {
-  if (!lines.every((l) => /[0-9]/.test(l.text))) return false;
+  if (!lines.every((l) => HAS_ASCII_DIGIT.test(l.text))) return false;
   let digits = 0;
   let alnum = 0;
   for (const l of lines) {

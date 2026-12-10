@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/table_fix.rs (crates-v2.21.2, Apache-2.0): continuation-row folding.
+// Port of liteparse crates/liteparse/src/markdown_layout/table_fix.rs (crates-v2.23.3, Apache-2.0): continuation-row folding.
 
 import { f32, isAlphabetic, totalCmp, trim, trimEnd, chars } from "../../rust.js";
 import { isAsciiDigit } from "../../rust-extra.js";

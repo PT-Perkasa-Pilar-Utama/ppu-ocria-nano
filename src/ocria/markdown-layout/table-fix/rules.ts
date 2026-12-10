@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/table_fix.rs (crates-v2.21.2, Apache-2.0): leader and currency rules.
+// Port of liteparse crates/liteparse/src/markdown_layout/table_fix.rs (crates-v2.23.3, Apache-2.0): leader and currency rules.
 
 import { chars, trim, trimEnd, trimStart } from "../../rust.js";
 import { isAsciiDigit, splitWhitespace } from "../../rust-extra.js";

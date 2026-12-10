@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/headings.rs (crates-v2.21.2, Apache-2.0): struct-tree and outline heading sources.
+// Port of liteparse crates/liteparse/src/markdown_layout/headings.rs (crates-v2.23.3, Apache-2.0): struct-tree and outline heading sources.
 
 import { charCount, f32, isWhitespace, trim } from "../../rust.js";
 import type { OutlineTarget, StructNode } from "../../types/document.js";
 import type { ProjectedLine } from "../../types/page.js";
 import { MIN_ROW_HEIGHT_PT } from "../constants.js";
-import { MAX_HEADING_LEVELS } from "./constants.js";
 
 /**
  * Parse a struct-tree role string like "H1" or "H3" into a heading level.
@@ -64,19 +63,22 @@ export function normalizeOutlineText(s: string): string {
  * Second-priority heading source: a document outline (bookmark) entry that
  * points at this page near this line's y coordinate, with a title that
  * prefix-matches the line text. Used on untagged PDFs that ship a TOC.
+ * `exclude` lets wrapped-title lookahead detect a different bookmark.
  */
-export function outlineHeadingLevel(
+export function outlineHeadingMatch(
   line: ProjectedLine,
   pageHeight: number,
   outline: OutlineTarget[],
-  lineText: string
-): number | null {
+  lineText: string,
+  exclude: OutlineTarget | null
+): OutlineTarget | null {
   if (outline.length === 0) return null;
   const normalizedLine = normalizeOutlineText(lineText);
   if (normalizedLine === "") return null;
   const rowH = Math.max(line.bbox.height, MIN_ROW_HEIGHT_PT);
   const yTolerance = f32(rowH * f32(1.5));
   for (const entry of outline) {
+    if (entry === exclude) continue;
     const normalizedTitle = normalizeOutlineText(entry.title);
     if (normalizedTitle === "") continue;
     // Spatial check is *strict* only when the entry actually carries a
@@ -103,7 +105,7 @@ export function outlineHeadingLevel(
     // bold run-in label, not a section heading.
     if (sentenceBreaks >= 1 && lineLen > titleLen + 15) continue;
     if (normalizedLine.startsWith(normalizedTitle) || normalizedTitle.startsWith(normalizedLine)) {
-      return Math.min(entry.level, MAX_HEADING_LEVELS);
+      return entry;
     }
   }
   return null;

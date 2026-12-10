@@ -215,6 +215,7 @@ describe("repetition (added)", () => {
       bbox: { x: 40, y, width: 400, height: h },
       class: cls,
       text: "",
+      prec: [],
     });
     // class 3 = PageHeader, 4 = PageFooter, 0 = Text
     p.model_blocks = [bx(5, 20, 3), bx(280, 60, 0), bx(750, 30, 4)];
@@ -228,13 +229,17 @@ describe("repetition (added)", () => {
       line("Body text of the page", 50, 300, 10, 10),
       line("Address strip", 50, 770, 10, 10),
     ]);
-    p.model_blocks = [{ bbox: { x: 40, y: 280, width: 400, height: 60 }, class: 0, text: "" }];
+    p.model_blocks = [
+      { bbox: { x: 40, y: 280, width: 400, height: 60 }, class: 0, text: "", prec: [] },
+    ];
     expect([...modelFurnitureLines(p)].sort()).toEqual([0, 2]);
   });
 
   test("model_furniture_lines keeps a line inside the content area", () => {
     const p = page([line("Caption", 50, 200, 10, 10), line("Body", 50, 300, 10, 10)]);
-    p.model_blocks = [{ bbox: { x: 40, y: 280, width: 400, height: 60 }, class: 0, text: "" }];
+    p.model_blocks = [
+      { bbox: { x: 40, y: 280, width: 400, height: 60 }, class: 0, text: "", prec: [] },
+    ];
     expect(modelFurnitureLines(p).size).toBe(0);
   });
 });

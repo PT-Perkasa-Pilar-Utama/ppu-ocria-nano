@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): heading level of one line.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): heading level of one line.
 
 import { charCount, chars, f32, isLowercase, trimEnd } from "../../rust.js";
+import type { OutlineTarget } from "../../types/document.js";
 import type { ProjectedLine } from "../../types/page.js";
 import {
   HEADING_MAX_TEXT_CHARS,
@@ -12,7 +13,7 @@ import {
   isAttributionLine,
   isCaptionLine,
   isTocTitle,
-  outlineHeadingLevel,
+  outlineHeadingMatch,
   structHeadingLevel,
 } from "../headings/index.js";
 import {
@@ -21,6 +22,7 @@ import {
   endsOpenHyphen,
   endsSentenceFinal,
 } from "../paragraphs/index.js";
+import { completeOutlineHeading } from "./outline-heading.js";
 import { modelHeading } from "./model-page.js";
 import { prevLine } from "./region-ctx.js";
 import type { RegionCtx } from "./region-ctx.js";
@@ -44,6 +46,8 @@ export type LineLevel = {
   level: number | null;
   /** The line sits on a TOC page and is not its title. */
   tocSuppress: boolean;
+  /** The bookmark this line matched, when no tagged level took precedence. */
+  outlineMatch: OutlineTarget | null;
 };
 
 /**
@@ -110,7 +114,12 @@ function sizeLevelOf(
  * → learned block classes → a standalone TOC title. Also arms `ctx.tocTitleEmitted` when the
  * line is the page's TOC title.
  */
-export function lineLevel(ctx: RegionCtx, line: ProjectedLine, text: string): LineLevel {
+export function lineLevel(
+  ctx: RegionCtx,
+  line: ProjectedLine,
+  lineIdx: number,
+  text: string
+): LineLevel {
   const { page } = ctx;
   const taggedLevel = structHeadingLevel(line, page.struct_nodes);
   const isFirstTocTitle = isTocTitle(text) && !ctx.tocTitleEmitted;
@@ -118,9 +127,26 @@ export function lineLevel(ctx: RegionCtx, line: ProjectedLine, text: string): Li
   // Outline entries on a TOC page are the TOC itself — every entry prefix-matches an outline
   // target ("Introduction", "Part I", ...). Promoting them to `##` shreds the document's heading
   // structure (a TOC page is just `# Contents`). Tagged-PDF struct levels are explicit and still win.
-  const outlineLevel =
-    taggedLevel ??
-    (tocSuppress ? null : outlineHeadingLevel(line, page.page_height, ctx.outline, text));
+  const outlineMatch =
+    taggedLevel === null && !tocSuppress
+      ? outlineHeadingMatch(line, page.page_height, ctx.outline, text, null)
+      : null;
+  if (outlineMatch !== null) {
+    const end = completeOutlineHeading(
+      ctx.lines,
+      lineIdx,
+      outlineMatch,
+      page,
+      ctx.outline,
+      ctx.tableCovered,
+      ctx.interruptionPositions
+    );
+    if (end !== null) ctx.outlineHeadingRun = [lineIdx, end, outlineMatch.level];
+  }
+  // The rest of a verified wrapped title takes the title's level.
+  const run = ctx.outlineHeadingRun;
+  const continuationLevel = run !== null && lineIdx > run[0] && lineIdx <= run[1] ? run[2] : null;
+  const outlineLevel = taggedLevel ?? outlineMatch?.level ?? continuationLevel;
   // On a page whose sizes are estimated from box heights (scans, OCR) a line ending in an
   // attached hyphen is the first half of a token, not a finished heading: promoted, it splits
   // the token across a heading and the paragraph below. Left in the paragraph, the join keeps it whole.
@@ -148,6 +174,7 @@ export function lineLevel(ctx: RegionCtx, line: ProjectedLine, text: string): Li
   return {
     level: level === null ? null : Math.min(Math.max(level, 1), MAX_HEADING_LEVELS),
     tocSuppress,
+    outlineMatch,
   };
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): table detection for one region.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): table detection for one region.
 
 import { f32 } from "../../rust.js";
 import type { ParsedPage, ProjectedLine } from "../../types/page.js";
@@ -21,6 +21,9 @@ import { heuristicTablesMode, modelVetoesTable } from "./model-page.js";
 import type { RegionCtx } from "./region-ctx.js";
 import { tableBlockIsProse } from "./table-block.js";
 
+/** The table runs a region keeps, and the heuristic runs the layout model vetoed. */
+export type RegionTables = { runs: TableRun[]; vetoed: TableRun[] };
+
 /**
  * Per-region table detection. Page-level graphics are still consulted for ruled-table detection
  * because path objects are page-coordinate; the detector intersects them against the sub-list's
@@ -33,13 +36,20 @@ export function detectRegionTables(
   page: ParsedPage,
   lines: ProjectedLine[],
   ruleSegments: RuleSegments,
-  precomputed: TableRun[] | null
-): TableRun[] {
+  precomputedRuns: TableRun[] | null
+): RegionTables {
   const heuristic = heuristicTablesMode(page);
   const ruledAll = detectRuledTables(lines, ruleSegments, page.page_width, page.page_height);
   // bordered text panels read as ruled tables too: same prose test as the borderless runs
   const ruledRuns =
     heuristic === "Smart" ? ruledAll.filter((run) => !tableBlockIsProse(run.block)) : ruledAll;
+  // Invalid cached spans must be redetected from these lines, not clamped: stale cells could
+  // silently replace unrelated text.
+  const precomputed =
+    precomputedRuns !== null &&
+    precomputedRuns.every((r) => r.start < r.end && r.end <= lines.length)
+      ? precomputedRuns
+      : null;
   const borderlessAll = precomputed ?? detectTablesBanded(lines, ruleSegments, page.page_height);
   // keep the borderless detector's tables unless their cells read as prose columns
   const borderlessRuns =
@@ -50,14 +60,15 @@ export function detectRegionTables(
   // loop in `classify_region` skips the span. Handing back lines no cell took a word from cannot
   // help when every line shares a word with the cells, so such a run is read as text: every
   // value kept, no grid.
-  return mergeTableRuns(ruledRuns, borderlessRuns)
+  const kept = mergeTableRuns(ruledRuns, borderlessRuns)
+    .filter((run) => run.start < run.end && run.end <= lines.length)
     .filter((run) => {
       const kept = runTextKept(run, lines);
       return kept === null || kept >= f32(0.7);
-    })
-    .filter(
-      (run) => heuristic !== "Smart" || !modelVetoesTable(page, lines.slice(run.start, run.end))
-    );
+    });
+  const vetoes = (run: TableRun): boolean =>
+    heuristic === "Smart" && modelVetoesTable(page, lines.slice(run.start, run.end));
+  return { runs: kept.filter((run) => !vetoes(run)), vetoed: kept.filter(vetoes) };
 }
 
 /** Rows above a table's first line that a rule is still taken to belong to the table. */

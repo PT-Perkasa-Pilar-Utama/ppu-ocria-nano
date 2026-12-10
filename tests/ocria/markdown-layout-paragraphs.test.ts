@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// The #[cfg(test)] tests of liteparse markdown_layout/paragraphs.rs (crates-v2.21.2), ported.
+// The #[cfg(test)] tests of liteparse markdown_layout/paragraphs.rs (crates-v2.23.3), ported.
 
 import { describe, expect, test } from "bun:test";
 

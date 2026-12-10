@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): learned-table pass of `classify_page_with_filters`.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): learned-table pass of `classify_page_with_filters`.
 
 import { chars, f32 } from "../../rust.js";
 import type { ParsedPage, ProjectedLine } from "../../types/page.js";
@@ -10,7 +10,7 @@ import { positionedBlock } from "../blocks/positioned.js";
 import { escapeInline } from "../inline/index.js";
 import { absorbHeaderBand } from "../table-fix/index.js";
 import { toSpanRows } from "../../table-model/grid.js";
-import { linePageBoxes, residualLine, textChar } from "./model-page.js";
+import { linePageBoxes, residualLine, stripLeaderRuns, textChar } from "./model-page.js";
 
 /** Counts of the characters of `text` that identify it when matching cells to spans. */
 function charCounts(text: string): Map<string, number> {
@@ -72,7 +72,8 @@ export function modelTablePass(page: ParsedPage, lines: ProjectedLine[]): ModelT
       const line = lines[i];
       const rest: TextItem[] = [];
       for (const sp of line.spans) {
-        const need = charCounts(sp.text);
+        // dot leaders ("RIDING WEAR······10.1") are not cell text: the table drops them
+        const need = charCounts(stripLeaderRuns(sp.text));
         let covered = true;
         for (const [ch, n] of need) {
           if ((pool.get(ch) ?? -1) < n) covered = false;

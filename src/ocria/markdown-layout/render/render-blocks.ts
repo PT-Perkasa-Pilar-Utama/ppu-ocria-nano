@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/blocks.rs (crates-v2.21.2, Apache-2.0): render_blocks.
+// Port of liteparse crates/liteparse/src/markdown_layout/blocks.rs (crates-v2.23.3, Apache-2.0): render_blocks.
 
 import type { Block, Cell, PositionedBlock } from "../block-types.js";
 import { cell } from "../block-types.js";
-import { clamp } from "../../rust.js";
+import { clamp, trim } from "../../rust.js";
+import { escapeInline } from "../inline/index.js";
 import { wrapEmphasis } from "./emphasis.js";
 import { isPlainGrid, renderHtmlTable, renderPipeTable } from "./table-render.js";
 
@@ -63,7 +64,9 @@ function renderBlock(block: Block): string {
   if ("MergedTable" in block) {
     const { rows, header_rows: headerRows } = block.MergedTable;
     if (rows.length === 0) return "";
-    if (!isPlainGrid(rows, headerRows)) return renderHtmlTable(rows, headerRows);
+    // a headerless table stays headerless: GFM has no such table, HTML does
+    if (headerRows === 0 || !isPlainGrid(rows, headerRows))
+      return renderHtmlTable(rows, headerRows);
     // Degenerate case: no merges, so pipes are expressive enough. Reuse the
     // exact same rendering `Block::Table` gets, including the
     // promote-first-row-when-headerless rule. `header_rows` is 0 or 1 here
@@ -72,13 +75,31 @@ function renderBlock(block: Block): string {
     const plain = rows.map((r) => r.map((c) => cell(c.text)));
     return renderPipeTable(plain[0], plain.slice(1));
   }
-  if ("GridFallback" in block) {
-    let out = "```text\n";
-    for (const line of block.GridFallback.lines) out += `${line}\n`;
-    return `${out}\`\`\``;
-  }
+  if ("GridFallback" in block) return renderPlainLines(block.GridFallback.lines);
   if ("CodeBlock" in block) return renderCodeBlock(block.CodeBlock.lines, block.CodeBlock.lang);
   return `![](img_${block.Figure.id}.${block.Figure.format})`;
+}
+
+/**
+ * Render text lines as plain markdown: each line trimmed (leading spaces would start an indented
+ * code block) and inline-escaped, blank lines collapsed to one paragraph break. Upstream appends
+ * to a `&mut String`; this returns the text to append, which is the same because upstream measures
+ * from where its call started.
+ */
+export function renderPlainLines(lines: Iterable<string>): string {
+  let out = "";
+  let blank = false;
+  for (const raw of lines) {
+    const line = trim(raw);
+    if (line === "") {
+      blank = true;
+      continue;
+    }
+    if (out !== "") out += blank ? "\n\n" : "\n";
+    blank = false;
+    out += escapeInline(line);
+  }
+  return out;
 }
 
 function isListItem(block: Block): boolean {

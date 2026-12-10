@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Port of the `#[cfg(test)]` tests of liteparse crates/liteparse/src/stages.rs
-// (crates-v2.21.2) that run the markdown stages end to end, and of the table
+// (crates-v2.23.3) that run the markdown stages end to end, and of the table
 // test `deskewed_measured_words_keep_three_table_columns` that does the same
 // from OCR results.
 
@@ -152,12 +152,16 @@ describe("stages pipeline", () => {
     expect(pages[0].text_items[0].text).toBe("Heading For The Page");
   });
 
-  test("page_without_projected_lines_falls_back_to_fenced_text", () => {
+  test("page_without_projected_lines_falls_back_to_plain_text", () => {
     const p = pageWith(1, []);
-    p.text = "hello";
-    const out = renderDocument([p]);
-    expect(out).toContain("```text");
-    expect(out).toContain("hello");
+    p.text = "    hello   world\n\n\n  a_b *c*\n";
+    expect(renderPageMarkdown(p, null)).toBe("hello   world\n\na_b \\*c\\*");
+  });
+
+  test("blank_page_renders_empty", () => {
+    const p = pageWith(1, []);
+    p.text = " \n\n";
+    expect(renderPageMarkdown(p, null)).toBe("");
   });
 
   test("heading_and_paragraph", () => {

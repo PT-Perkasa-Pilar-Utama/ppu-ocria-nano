@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): heading emission and wrap merging.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): heading emission and wrap merging.
 
 import { charCount } from "../../rust.js";
+import type { OutlineTarget } from "../../types/document.js";
 import { rectExtend } from "../../types/geometry.js";
 import type { ProjectedLine } from "../../types/page.js";
 import type { PositionedBlock } from "../block-types.js";
 import { sourcedBlock } from "../blocks/positioned.js";
-import { HEADING_MAX_TEXT_CHARS } from "../headings/index.js";
+import { HEADING_MAX_TEXT_CHARS, normalizeOutlineText } from "../headings/index.js";
 import { appendInlineContinuation } from "../inline/index.js";
 import { collapseWhitespace, continuesHeading } from "../paragraphs/index.js";
 import type { RegionCtx } from "./region-ctx.js";
@@ -53,18 +54,18 @@ export function mergeIntoHeadingRun(
   // `blocks.last()` stays the heading while a paragraph accumulates.
   if (!contLooksLikeHeading || ctx.state.paragraph !== null || ctx.headingRun === null)
     return false;
-  const [runLevel, runIdx] = ctx.headingRun;
-  if (!continuesHeading(ctx.lines[runIdx], line)) return false;
+  const run = ctx.headingRun;
+  if (!continuesHeading(ctx.lines[run.last_line], line)) return false;
   const last = ctx.blocks[ctx.blocks.length - 1];
   const heading = headingOf(last);
-  if (heading === null || heading.level !== runLevel) return false;
+  if (heading === null || heading.level !== run.level) return false;
   // The continuation line is part of the same heading.
   last.bbox = rectExtend(last.bbox ?? undefined, line.bbox);
   const combinedChars = charCount(heading.text) + 1 + charCount(text);
   if (combinedChars > HEADING_MAX_TEXT_CHARS) return false;
   heading.text = appendInlineContinuation(heading.text, text, collapseWhitespace(text));
   last.text_item_indices.push(...line.span_item_indices);
-  ctx.headingRun = [runLevel, lineIdx];
+  ctx.headingRun = { ...run, last_line: lineIdx };
   return true;
 }
 
@@ -75,6 +76,9 @@ export function mergeIntoHeadingRun(
  * the run), so only a genuinely multi-line heading/caption merges here. Without the "directly
  * above" check, demotion below would overwrite the pending paragraph and drop its text.
  *
+ * Two lines matching different bookmarks begin distinct headings: only a complete match to a
+ * different bookmark is an unambiguous new heading, so a partial match keeps the normal merge.
+ *
  * Returns false when the heading above grew past the length limit and was demoted back to a
  * paragraph: the caller then classifies `line` as that paragraph's continuation.
  */
@@ -83,16 +87,23 @@ export function emitHeading(
   line: ProjectedLine,
   lineIdx: number,
   text: string,
-  level: number
+  level: number,
+  outlineMatch: OutlineTarget | null
 ): boolean {
   const { state } = ctx;
-  if (state.paragraph === null && ctx.headingRun !== null) {
-    const [runLevel, runIdx] = ctx.headingRun;
+  const previousOutline = ctx.headingRun?.outline ?? null;
+  const startsNewOutline =
+    previousOutline !== null &&
+    outlineMatch !== null &&
+    previousOutline !== outlineMatch &&
+    normalizeOutlineText(text) === normalizeOutlineText(outlineMatch.title);
+  if (state.paragraph === null && !startsNewOutline && ctx.headingRun !== null) {
+    const run = ctx.headingRun;
     const last = ctx.blocks[ctx.blocks.length - 1];
     const heading = headingOf(last);
     if (
-      runLevel === level &&
-      continuesHeading(ctx.lines[runIdx], line) &&
+      run.level === level &&
+      continuesHeading(ctx.lines[run.last_line], line) &&
       heading !== null &&
       heading.level === level
     ) {
@@ -110,23 +121,24 @@ export function emitHeading(
         state.paragraph = {
           raw: demoted,
           inline: demoted,
-          last: { ...ctx.lines[runIdx] },
+          last: { ...ctx.lines[run.last_line] },
           uniform: null,
-          bbox: { ...ctx.lines[runIdx].bbox },
+          bbox: { ...ctx.lines[run.last_line].bbox },
           item_indices: itemIndices,
         };
         ctx.headingRun = null;
         return false;
       }
+      last.bbox = rectExtend(last.bbox ?? undefined, line.bbox);
       heading.text = appendInlineContinuation(heading.text, text, collapseWhitespace(text));
       last.text_item_indices.push(...line.span_item_indices);
-      ctx.headingRun = [level, lineIdx];
+      ctx.headingRun = { ...run, last_line: lineIdx };
       return true;
     }
   }
   state.flushParagraph(ctx.blocks);
   state.resetList();
   pushHeading(ctx, line, text, level);
-  ctx.headingRun = [level, lineIdx];
+  ctx.headingRun = { level, last_line: lineIdx, outline: outlineMatch };
   return true;
 }

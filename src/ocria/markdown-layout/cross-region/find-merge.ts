@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.21.2, Apache-2.0): the cross-region table re-merge.
+// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.23.3, Apache-2.0): the cross-region table re-merge.
 
 // When the XY-cut commits a V-cut *through* a table (the column gutter of the
 // table looks like a layout gutter), the table's lines land in two or more
@@ -15,7 +15,9 @@
 import { f32, charCount, trim } from "../../rust.js";
 import type { ProjectedLine } from "../../types/page.js";
 import type { TableRun } from "../tables/types.js";
+import { bandTrim } from "./band-trim.js";
 import { clusterRows, fuseCluster } from "./clusters.js";
+import type { Cluster } from "./clusters.js";
 import {
   CR_MIN_ALIGNED_FRAC,
   CR_MIN_ALIGNED_ROWS,
@@ -31,24 +33,33 @@ import {
   median,
   sideLooksLikeProse,
   siblingVCutPair,
+  isCodeLeaf,
 } from "./leaves.js";
 import type { Leaf } from "./leaves.js";
 import { tryTwoColDirect, validateViaDetectors } from "./validate.js";
 
 /**
- * A validated cross-region merge: replace `lines[start..end]` with `merged`
- * (all sharing one synthetic region path) and hand `runs` (indices local to
- * `merged`) to the region classifier so the table emission is guaranteed.
+ * A validated cross-region merge: replace `lines[start..end]` with `before`,
+ * `merged` (all sharing one synthetic region path) and `after`, and hand `runs`
+ * (indices local to `merged`) to the region classifier so the table emission is
+ * guaranteed. `before` and `after` are lines of a tall side above and below the
+ * table band (see `bandTrim`), kept in their own regions.
  */
 export type CrossRegionMerge = {
   start: number;
   end: number;
+  before: ProjectedLine[];
   merged: ProjectedLine[];
+  after: ProjectedLine[];
   runs: TableRun[];
 };
 
 function sum(xs: number[]): number {
   return xs.reduce((a, b) => a + b, 0);
+}
+
+function validate(clusters: Cluster[], merged: ProjectedLine[], tol: number): TableRun[] | null {
+  return validateViaDetectors(merged) ?? tryTwoColDirect(clusters, merged.length, tol);
 }
 
 /** The leaf pair's `[left, right]` order, or null when the two cannot be sliced halves of one table. */
@@ -147,14 +158,18 @@ function cutSeparatesProse(
   // several leaves (two columns left of a third) is judged leaf by leaf as
   // well: lumped together its lines fill only part of the side's width. A leaf
   // holding one table column fills its own width too, so a prose leaf must also
-  // run to sentence-length lines.
+  // run to sentence-length lines of words, not codes.
   const leafIsProse = (): boolean =>
     setLeaves.length > 2 &&
     setLeaves.some((k) => {
       const leaf = leaves[k];
       const ls = lines.slice(leaf.start, leaf.end);
       const chars = median(ls.map((l) => f32(charCount(trim(l.text)))));
-      return chars >= CR_PROSE_LEAF_MIN_CHARS && sideLooksLikeProse(ls, leaf.x0, leaf.x1);
+      return (
+        chars >= CR_PROSE_LEAF_MIN_CHARS &&
+        !isCodeLeaf(ls) &&
+        sideLooksLikeProse(ls, leaf.x0, leaf.x1)
+      );
     });
   return (
     sideLooksLikeProse(leftLines, lx0, lx1) ||
@@ -212,9 +227,30 @@ export function findCrossRegionTableMerge(lines: ProjectedLine[]): CrossRegionMe
       // Fuse and validate.
       const path = commonPathPrefix(set.map(([l]) => l));
       const merged = clusters.map((c) => fuseCluster(c, path));
-      const runs = validateViaDetectors(merged) ?? tryTwoColDirect(clusters, merged.length, tol);
-      if (runs == null) continue;
-      return { start: lo, end: hi, merged, runs };
+      const runs = validate(clusters, merged, tol);
+      if (runs != null) return { start: lo, end: hi, before: [], merged, after: [], runs };
+
+      // The fused zone may be mostly one tall side's lines above and below the
+      // band the other side's slice holds (a body leaf beside a column of
+      // amounts). Retry on that band.
+      const trim = bandTrim(set, leftLines, rightLines, tol);
+      if (trim == null) continue;
+      const bandClusters = clusterRows(trim.band, tol);
+      const bandAligned = bandClusters.filter(
+        (c) => c.left.length > 0 && c.right.length > 0
+      ).length;
+      const bandMerged = bandClusters.map((c) => fuseCluster(c, path));
+      const bandRuns =
+        bandAligned >= CR_MIN_ALIGNED_ROWS ? validate(bandClusters, bandMerged, tol) : null;
+      if (bandRuns == null) continue;
+      return {
+        start: lo,
+        end: hi,
+        before: trim.before.map((l) => structuredClone(l)),
+        merged: bandMerged,
+        after: trim.after.map((l) => structuredClone(l)),
+        runs: bandRuns,
+      };
     }
   }
   return null;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.21.2, Apache-2.0): decoding one table's grid.
+// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.23.3, Apache-2.0): decoding one table's grid.
 
 // `decodeGrid`: one table's cells (same_cell, with stacked row-and-column pairs forced together),
 // rows and columns over cells (span-aware linkage), header rows, the near-empty column fold.
@@ -9,7 +9,9 @@ import { f32, trim } from "../rust.js";
 import { bboxOf, CELL_MARGIN, GATE, medianH, STACK_GAP, STACK_GAP_HDR } from "./decode.js";
 import type { DecodeOptions, DUnit } from "./decode.js";
 import { foldHeaderWraps, foldWrappedRows } from "./decode-fold.js";
+import { foldLeadWraps } from "./decode-fold-lead.js";
 import { avgLink, readingOrder, spanLink } from "./decode-link.js";
+import { splitRowStacks } from "./decode-stacks.js";
 import type { Logits } from "./net.js";
 import { logitNode, logitPair } from "./net.js";
 import type { Grid, GridCell } from "./types.js";
@@ -211,6 +213,7 @@ export function decodeGrid(
   cols.forEach((g, k) => {
     for (const c of g) cIn[c].push(k);
   });
+  splitRowStacks(units, idx, l, { cells, cb, rows, rIn, cIn });
   const nRows0 = rows.length;
   const nCols0 = cols.length;
   const placed: GridCell[] = [];
@@ -261,6 +264,7 @@ export function decodeGrid(
   let nRows = nRows0;
   if (opt.fold_wraps) {
     nRows = foldWrappedRows(placed, headRows, nRows);
+    nRows = foldLeadWraps(placed, headRows, nRows);
     nRows = foldHeaderWraps(placed, headRows, nRows);
   }
   return { cells: placed, head_rows: headRows, n_rows: nRows, n_cols: nCols };

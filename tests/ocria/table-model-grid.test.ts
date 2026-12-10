@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// The `impl Grid` of liteparse crates/liteparse/src/table_model/{mod,decode}.rs (crates-v2.21.2):
+// The `impl Grid` of liteparse crates/liteparse/src/table_model/{mod,decode}.rs (crates-v2.23.3):
 // the checks that keep a grid from being a table, its span rows and its HTML.
 
 import { describe, expect, test } from "bun:test";

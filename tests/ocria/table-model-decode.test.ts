@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Decoding logits into tables and grids (liteparse crates/liteparse/src/table_model/decode.rs,
-// crates-v2.21.2) on logits built from a known layout: the
+// crates-v2.23.3) on logits built from a known layout: the
 // goldens hold four tables, and these reach the branches they do not.
 
 import { describe, expect, test } from "bun:test";
@@ -40,7 +40,16 @@ function logitsOf(truth: readonly Truth[], inTableLogit = 5): Logits {
       pair[(3 * n + i) * n + j] = cell === other ? 6 : -6;
     });
   });
-  return { n, node, pair, cls: new Float32Array(0), n_cls: 0, n_pair: 4 };
+  return {
+    n,
+    node,
+    pair,
+    cls: new Float32Array(0),
+    n_cls: 0,
+    n_pair: 4,
+    order: new Float32Array(0),
+    x: new Float32Array(0),
+  };
 }
 
 const unit = (text: string, x: number, y: number, w = 40, h = 10): DUnit => ({

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.21.2, Apache-2.0): decoding unit groups into tables.
+// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.23.3, Apache-2.0): decoding unit groups into tables.
 
 // `decodeTables`: unit groups from in_table + same_table (average linkage), then absorption of
 // stacked pieces, small groups and stray units inside a table's box, then growth over a header

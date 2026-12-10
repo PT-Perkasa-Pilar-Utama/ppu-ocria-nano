@@ -78,6 +78,8 @@ function logitsFromJson(v: Json): Logits {
     cls: number[];
     n_cls: number;
     n_pair: number;
+    order?: number[];
+    x?: number[];
   };
   return {
     n: o.n,
@@ -86,6 +88,8 @@ function logitsFromJson(v: Json): Logits {
     cls: Float32Array.from(o.cls),
     n_cls: o.n_cls,
     n_pair: o.n_pair,
+    order: Float32Array.from(o.order ?? []),
+    x: Float32Array.from(o.x ?? []),
   };
 }
 
@@ -132,15 +136,26 @@ let net: Promise<TableNet> | null = null;
 /** LayoutNet (tablenet.onnx) on ONNX Runtime, from the verified model cache. */
 export function loadTableNet(): Promise<TableNet> {
   net ??= (async () => {
-    const [model, bytes] = await Promise.all([loader.model("layout"), loader.bytes("layout")]);
-    return tableNetFromOnnx(model, new Uint8Array(bytes));
+    const [model, bytes, axial] = await Promise.all([
+      loader.model("layout"),
+      loader.bytes("layout"),
+      loader.bytes("layoutAxial"),
+    ]);
+    return tableNetFromOnnx(model, new Uint8Array(bytes), new Uint8Array(axial));
   })();
   return net;
 }
 
 /** A copy of `l` with its own arrays (the decoder masks logits in place). */
 export function copyLogits(l: Logits): Logits {
-  return { ...l, node: l.node.slice(), pair: l.pair.slice(), cls: l.cls.slice() };
+  return {
+    ...l,
+    node: l.node.slice(),
+    pair: l.pair.slice(),
+    cls: l.cls.slice(),
+    order: l.order.slice(),
+    x: l.x.slice(),
+  };
 }
 
 export type { PageImage };

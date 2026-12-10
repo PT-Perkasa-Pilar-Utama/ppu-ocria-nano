@@ -21,8 +21,9 @@ import { parseImage } from "../../src/ocria/pipeline/parse-image.js";
 import { tableNetFromOnnx } from "../../src/ocria/table-model/index.js";
 import { ModelLoader } from "../../src/core/model-loader.js";
 import { NodePlatformProvider } from "../../src/processor/platform.node.js";
+import { expectPagesMatch } from "./layout-tolerance.js";
 import { EXACT_OCR, PAGES_DIR, pagePixels } from "./ocr-golden.js";
-import { canon, loadParseGolden, parseGoldenNames } from "./parse-golden.js";
+import { loadParseGolden, parseGoldenNames } from "./parse-golden.js";
 
 let models: ParseModels;
 
@@ -46,7 +47,8 @@ beforeAll(async () => {
   });
   const layout = tableNetFromOnnx(
     await loader.model("layout"),
-    new Uint8Array(await loader.bytes("layout"))
+    new Uint8Array(await loader.bytes("layout")),
+    new Uint8Array(await loader.bytes("layoutAxial"))
   );
   models = { engine, layout };
 });
@@ -63,9 +65,7 @@ describe.each(images)("%s", (name) => {
       keepHeadersFooters: false,
     });
     expect(got.markdown).toBe(g.text);
-    // probabilities from LayoutNet's class head differ from the reference in the last f32 bit
-    expect(canon({ ...got.page, model_classes: [] })).toEqual(
-      canon({ ...(g.pages[0] as object), model_classes: [] })
-    );
+    // LayoutNet's class probabilities and order logits differ from the reference in the last f32 bits
+    expectPagesMatch([got.page], g.pages);
   });
 });

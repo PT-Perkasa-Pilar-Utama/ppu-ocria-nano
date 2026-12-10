@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Ports the buggy-font tests of the `#[cfg(test)]` module of liteparse
-// crates/liteparse/src/extract.rs (crates-v2.21.2) against src/pdf/extract/font-flags.ts.
+// crates/liteparse/src/extract.rs (crates-v2.23.3) against src/pdf/extract/font-flags.ts.
 
 import { describe, expect, test } from "bun:test";
 

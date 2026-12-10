@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/text_clip.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/text_clip.rs (crates-v2.23.3, Apache-2.0).
 
 // Conservative glyph visibility under rectangular PDF graphics-state clips. Clip points already
 // include the object's CTM; only ancestor form matrices remain. Unknown paths and transforms
@@ -41,6 +41,8 @@ function sameRect(a: RectF | null, b: RectF | null): boolean {
 /** Only objects whose complete path stack is understood have an entry. Bounds are y-up page coordinates; inverted bounds mean an empty intersection. */
 class ObjectClips {
   readonly objects = new Map<number, RectF>();
+  /** Text objects whose complete clip stack was understood, with or without a clip. */
+  readonly knownObjects = new Set<number>();
 
   constructor(page: Page) {
     const n = PageObject.count(page);
@@ -70,6 +72,7 @@ class ObjectClips {
     }
     const kind = object.kind();
     if (kind === "Text") {
+      this.knownObjects.add(object.id());
       if (bounds !== null) this.objects.set(object.id(), bounds);
     } else if (kind === "Form") {
       const m = object.matrix();
@@ -140,11 +143,15 @@ function closeWord(glyphs: Glyph[], hidden: Set<number>): void {
 /** Char indices of a text page hidden by rectangular clips. */
 export class TextClip {
   private readonly hidden = new Set<number>();
+  private objectClips = new Map<number, RectF>();
+  private knownObjects = new Set<number>();
 
   /** `keep` (the `keep_clipped_text` option) disables the filter. */
   constructor(page: Page, textPage: TextPage, keep: boolean) {
     if (keep) return;
     const clips = new ObjectClips(page);
+    this.objectClips = clips.objects;
+    this.knownObjects = clips.knownObjects;
     // Most pages clip no text: skip the char pass entirely.
     if (clips.objects.size === 0) return;
     const chunks = new CharInfoChunks(textPage);
@@ -179,6 +186,16 @@ export class TextClip {
       glyphs.push([i, c, clips.hides(rec)]);
     }
     closeWord(glyphs, this.hidden);
+  }
+
+  /** Whether the complete clip stack of this source object was understood. */
+  objectClipKnown(object: number): boolean {
+    return this.knownObjects.has(object);
+  }
+
+  /** Complete rectangular clip intersection in page space for one source object. */
+  objectBounds(object: number): RectF | null {
+    return this.objectClips.get(object) ?? null;
   }
 
   hides(index: number): boolean {

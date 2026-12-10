@@ -2,14 +2,14 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Ports the strikethrough tests of the `#[cfg(test)]` module of liteparse
-// crates/liteparse/src/extract.rs (crates-v2.21.2) against src/pdf/extract/annotate.ts.
+// crates/liteparse/src/extract.rs (crates-v2.23.3) against src/pdf/extract/decorations.ts.
 
 import { describe, expect, test } from "bun:test";
 
 import type { GraphicPrimitive } from "../src/ocria/types/geometry.js";
 import type { TextItem } from "../src/ocria/types/text-item.js";
 import { textItem } from "../src/ocria/types/text-item.js";
-import { assignStrikethrough } from "../src/pdf/extract/annotate.js";
+import { assignStrikethrough } from "../src/pdf/extract/decorations.js";
 
 function strikeItem(): TextItem {
   return textItem({ text: "word", x: 100, y: 100, width: 40, height: 10 });

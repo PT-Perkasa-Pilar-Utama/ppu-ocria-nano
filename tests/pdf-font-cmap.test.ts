@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// Ports the `#[cfg(test)]` module of liteparse crates/liteparse/src/font_cmap.rs (crates-v2.21.2).
+// Ports the `#[cfg(test)]` module of liteparse crates/liteparse/src/font_cmap.rs (crates-v2.23.3).
 
 import { describe, expect, test } from "bun:test";
 

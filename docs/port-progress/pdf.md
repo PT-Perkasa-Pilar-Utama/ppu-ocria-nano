@@ -1,7 +1,7 @@
 # Port progress: PDF input (`ppu-ocria-nano/pdf`)
 
-Port of LiteParse's PDF path (crates-v2.21.2): `stages::{open, apply_orientation, outline, extract}`,
-`extract.rs`, `text_clip.rs`, `font_cmap.rs`, `glyph_names.rs`, `glyph_resolver.rs`, `tex_math/*`, the PDF half of
+Port of LiteParse's PDF path (crates-v2.23.3): `stages::{open, apply_orientation, outline, extract}`,
+`extract.rs`, `encoding_repair.rs`, `text_clip.rs`, `font_cmap.rs`, `glyph_names.rs`, `glyph_resolver.rs`, `tex_math/*`, the PDF half of
 `LiteParse::parse_resolved` (`parser.rs`), the rendering half of `ocr_merge.rs`, the PDFium half of
 `table_model/{mod,units,features}.rs`, and `crates/pdfium` (replaced by an emscripten build of LiteParse's patched
 pdfium). Rust reference: `<scratchpad>/ext/liteparse/crates/`. Rules: `docs/PORTING.md`.
@@ -40,6 +40,30 @@ needs `LITEPARSE_FONT_DB_DIR`).
   bundles `pdfium.mjs` (`registerPdfiumFactory`); `playground/build-pages.ts` warns when the wasm is missing;
   `NOTICE` paragraph; `jsr.json` include list; `@embedpdf/pdfium` removed from `package.json`.
 
+## Synced to crates-v2.23.3 (extract, text_clip, encoding_repair)
+
+- `extract.rs`: #645 (letter-spacing: `extract/tracking.ts`; tight word spacing with a second pass seeded by the
+  page's space calibration: `extract/space-recovery.ts`, `page-text.ts`; the "ti" and "ft" ligatures that Word's
+  subsets misdecode, Greek mu, Wingdings bullets: `extract/char-fixes.ts`; non-BMP characters from two UTF-16
+  halves: `extract/char-text.ts`; marks of Thai, Arabic, Hebrew and Indic scripts in `is_combining_mark`;
+  em-clamped boxes: `segment-bounds.ts`), #683 (`assign_text_decorations`: merged segments and per-word
+  `style_pieces`, `extract/decorations.ts`; matrix-scaled `avg_char_width`), #688 (quarter-turned runs read in their
+  own frame: `extract/run-frame.ts`, `segment-item.ts`), #672 (`/Direction /R2L`: `reversed_run` in `page-text.ts`; the two-pass driver is `page-items.ts`,
+  `extract/reversed-runs.ts`), #727/#729 (U+FFFD for unmapped composite-font glyphs: `extract/composite-fonts.ts`),
+  #582 (`ExtractionOutputOptions.preserve_punctuation`; the default folds, as LiteParse does), #746 (math
+  alphanumerics fold, `alwaysUseCharCode` for mathabx fonts, visual-order Hebrew and Arabic runs reversed in
+  `flush`), auto-upright pages (`detect_native_page_rotation`, `Page.auto_upright_turns`), widget probe on every
+  page (no `document_has_form`), fill-only paths record no stroke colour.
+- `encoding_repair.rs` (#661): `src/pdf/encoding-repair/` (Windows-1251 read as Latin-1, Greek capitals shifted by one).
+  No pdfium call is needed.
+- `text_clip.rs` (#624): `TextClip.objectClipKnown` and `objectBounds`. Only the raw item mode reads them, and
+  `raw_text.rs` has no port, so nothing on the parse path calls them.
+- Not ported from the same range: `raw_text.rs`, `pdfium/src/{text_edit,page_edit}.rs` (no parse-path caller),
+  the outline exposure of #547 (`stages.rs`, not `extract.rs`).
+- `PdfOptions` has no switch for `preserve_punctuation` yet: `parse-pdf.ts` builds the extract options.
+- Page rotation: an auto-uprighted page is rotated in the open document (`setRotation`), so a reopened document must
+  apply `Page.auto_upright_turns` again before it renders the page.
+
 ## Not ported (nothing in `PdfOptions` reaches it)
 
 - Extract: embedded image bytes and the image cache, `build_vector_graphics`, annotations, form fields, the
@@ -71,6 +95,7 @@ needs `LITEPARSE_FONT_DB_DIR`).
 | `extract.rs` page_math_spans, math_item                                   | `src/pdf/extract/math-spans.ts`                             |
 | `tex_math/*`                                                              | `src/pdf/tex-math/`                                         |
 | `text_clip.rs`, `font_cmap.rs`, `glyph_names.rs`, `glyph_resolver.rs`     | `src/pdf/{text-clip,font-cmap,glyph-names,glyph-resolver}/` |
+| `encoding_repair.rs`                                                      | `src/pdf/encoding-repair/`                                  |
 | `ocr_merge.rs` calculate_page_complexity                                  | `src/pdf/ocr-render/complexity.ts`                          |
 | `ocr_merge.rs` despeckle, is_bilevel_scan                                 | `src/pdf/ocr-render/despeckle.ts`                           |
 | `ocr_merge.rs` render_pages_for_ocr_capped, fitting_dpi, mask_native_text | `src/pdf/ocr-render/render.ts`                              |
@@ -82,7 +107,8 @@ needs `LITEPARSE_FONT_DB_DIR`).
 
 `tests/ocria/pdf-extract.test.ts` (10), `tests/ocria/pdf-parse.test.ts` (50: per golden `table.inputs`, `merge.input`
 outcomes, `table.raster`, markdown, `pages`), `tests/pdf-extract-*.test.ts` and font/glyph tests (50 ported Rust
-tests), `tests/pdf-tex-math.test.ts` (12), `tests/pdf-ocr-render.test.ts` (8), `tests/pdf-system-fonts.test.ts`,
+tests; `pdf-extract-recovery` ports the 2.23.3 extract and integration tests, `pdf-extract-text-fixes` tests the
+recoveries upstream tests only through full parses, `pdf-encoding-repair` ports the four `encoding_repair` tests), `tests/pdf-tex-math.test.ts` (12), `tests/pdf-ocr-render.test.ts` (8), `tests/pdf-system-fonts.test.ts`,
 `tests/pdf-extract-math.test.ts`, `tests/pdf-entry.test.ts` (7), `tests/cli.test.ts` (17, PDF tests on).
 
 All 10 PDF goldens match at `extract.pages`, `table.inputs`, `merge.input`, `merge.pages`, `project.pages`,

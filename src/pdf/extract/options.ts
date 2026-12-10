@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): ExtractionOutputOptions.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): ExtractionOutputOptions.
 
 /** Which optional outputs the extract stage produces, and how it reads the text layer. */
 export type ExtractionOutputOptions = {
@@ -17,6 +17,8 @@ export type ExtractionOutputOptions = {
   split_scripts: boolean;
   /** Keep native text hidden by rectangular clips (overflow in a fixed-height cell). */
   keep_clipped_text: boolean;
+  /** Keep native typographic quotes and dashes instead of folding them to ASCII. */
+  preserve_punctuation: boolean;
 };
 
 /** `ExtractionOutputOptions::default()`. */
@@ -33,5 +35,6 @@ export function defaultExtractionOutputOptions(): ExtractionOutputOptions {
     emit_word_boxes: false,
     split_scripts: false,
     keep_clipped_text: false,
+    preserve_punctuation: false,
   };
 }

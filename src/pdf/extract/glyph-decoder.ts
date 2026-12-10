@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): GlyphDecoder.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): GlyphDecoder.
 
 // Per-page glyph-name-based unicode recovery. When a font has no /ToUnicode CMap, PDFium derives
 // unicode from the encoding alone: garbage for custom or Identity encodings, and guessed

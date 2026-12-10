@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Ports the helper tests of the `#[cfg(test)]` module of liteparse crates/liteparse/src/extract.rs
-// (crates-v2.21.2) against src/pdf/extract/misc.ts.
+// (crates-v2.23.3) against src/pdf/extract/misc.ts.
 
 import { describe, expect, test } from "bun:test";
 

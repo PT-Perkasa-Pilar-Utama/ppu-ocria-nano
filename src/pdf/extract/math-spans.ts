@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): page_math_spans and math_item.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): page_math_spans and math_item.
 
 import { f32 } from "../../ocria/rust.js";
 import type { TextItem } from "../../ocria/types/text-item.js";
@@ -16,7 +16,13 @@ import type { TextPage } from "../pdfium/text-page.js";
 import type { RectF } from "../pdfium/types.js";
 import { TextClip } from "../text-clip/index.js";
 import type { MathSpan, RawChar, RawText, Rule } from "../tex-math/index.js";
-import { emitted, isTexMathFont, pageMath, ruleFromBox } from "../tex-math/index.js";
+import {
+  alwaysUseCharCode,
+  emitted,
+  isTexMathFont,
+  pageMath,
+  ruleFromBox,
+} from "../tex-math/index.js";
 import {
   CharInfoChunks,
   hasUnicodeMapError,
@@ -147,7 +153,9 @@ function pageMathSpans(
     const recovered = glyphDecoder.decode(rec, unicode);
     const decoded = named ?? (recovered === null ? null : (Array.from(recovered)[0] ?? null));
     let text: RawText;
-    if (decoded !== null) {
+    if (alwaysUseCharCode(info.fontName)) {
+      text = { Code: rec.charCode };
+    } else if (decoded !== null) {
       text = { Unicode: decoded };
     } else if (hasUnicodeMapError(rec) || unicode < 0x20) {
       text = { Code: rec.charCode };

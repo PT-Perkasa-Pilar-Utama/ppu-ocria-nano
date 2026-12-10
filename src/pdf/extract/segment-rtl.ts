@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): SegmentBuilder::place_rtl_mark.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): SegmentBuilder::place_rtl_mark.
 
 // Text offsets are UTF-16 units here (the Rust keeps UTF-8 byte offsets): `rtl_spans` ends and the
 // word insert positions shift by the mark's own length in the same unit, so the arithmetic is unchanged.
 
-import { f32, isWhitespace } from "../../ocria/rust.js";
+import { isRtlChar } from "../../ocria/bidi.js";
+import { f32, isAlphabetic, isWhitespace } from "../../ocria/rust.js";
+import type { WordBox } from "../../ocria/types/text-item.js";
 import type { RectF } from "../pdfium/types.js";
-import { isRtlCombiningMark } from "./misc.js";
+import { isCombiningMark, isRtlCombiningMark } from "./misc.js";
 
 /** How far (points) past a word's rightmost letter a combining mark may sit and still belong to the letter before the word. */
 const RTL_MARK_REACH = f32(3);
@@ -81,4 +83,47 @@ export function placeRtlMark(s: RtlMarkState, c: string, vpLoose: RectF): boolea
   }
   for (let i = k; i < s.rtlSpans.length; i++) s.rtlSpans[i][0] += n;
   return true;
+}
+
+/** The text split into grapheme clusters (a combining mark stays with its base), last cluster first, joined. */
+function reverseClusters(text: string): string {
+  const clusters: string[] = [];
+  for (const ch of text) {
+    if (isCombiningMark(ch) && clusters.length > 0) clusters[clusters.length - 1] += ch;
+    else clusters.push(ch);
+  }
+  return clusters.reverse().join("");
+}
+
+/** The state `reverseVisualRtl` reads and rewrites. */
+export type VisualRtlState = {
+  text: string;
+  words: WordBox[];
+  dirRtl: boolean | null;
+  rtlSpans: Array<[number, number, number]>;
+};
+
+/**
+ * Visual-order RTL PDFs emit Hebrew and Arabic glyphs left to right (increasing x) within a
+ * word or run. Logical RTL always advances right to left (decreasing x). When every RTL letter pair
+ * in a pure-RTL segment strictly increases in x, reverse grapheme clusters (keeping combining marks
+ * attached to their base).
+ */
+export function reverseVisualRtl(s: VisualRtlState): void {
+  if (s.dirRtl !== true || s.rtlSpans.length < 2) return;
+  for (const c of s.text) if (isAlphabetic(c) && !isRtlChar(c)) return;
+  let ltrSteps = 0;
+  let rtlSteps = 0;
+  for (let k = 1; k < s.rtlSpans.length; k++) {
+    const [, l0, r0] = s.rtlSpans[k - 1];
+    const [, l1, r1] = s.rtlSpans[k];
+    const cx0 = f32(f32(0.5) * f32(l0 + r0));
+    const cx1 = f32(f32(0.5) * f32(l1 + r1));
+    if (cx1 > f32(cx0 + f32(0.5))) ltrSteps += 1;
+    else if (cx1 < f32(cx0 - f32(0.5))) rtlSteps += 1;
+  }
+  if (ltrSteps === 0 || rtlSteps !== 0) return;
+  s.text = reverseClusters(s.text);
+  for (const w of s.words) w.text = reverseClusters(w.text);
+  s.words.reverse();
 }

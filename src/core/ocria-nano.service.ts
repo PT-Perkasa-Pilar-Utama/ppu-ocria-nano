@@ -4,7 +4,7 @@
 import type { BatchOptions, OcriaNanoOptions } from "../interface.js";
 import { readImageDpi } from "../ocria/image-page.js";
 import type { Detection } from "../ocria/ocr/det.js";
-import { OcriaEngine } from "../ocria/ocr/engine.js";
+import { DEFAULT_OCRIA_OPTIONS, OcriaEngine, WASM_OCRIA_OPTIONS } from "../ocria/ocr/engine.js";
 import type { Img } from "../ocria/ocr/img.js";
 import { rgbaToRgb } from "../ocria/ocr/pixels.js";
 import type { OcrResult } from "../ocria/ocr/types.js";
@@ -105,13 +105,19 @@ export abstract class BaseOcriaNanoService<TCanvas = CoreCanvas> {
     if (this.loaded) return;
     const loader = new ModelLoader(this.platform, this.options, (m) => this.log(m));
     try {
-      const [ocr, layout] = await Promise.all([
+      const [ocr, layout, axial] = await Promise.all([
         loader.ocrModels(),
         this.options.layout === false ? Promise.resolve(null) : loader.modelAndBytes("layout"),
+        this.options.layout === false ? Promise.resolve(null) : loader.bytes("layoutAxial"),
       ]);
       this.loaded = {
-        engine: new OcriaEngine(ocr),
-        layout: layout ? tableNetFromOnnx(layout.model, layout.bytes) : null,
+        engine: new OcriaEngine(
+          ocr,
+          this.platform.constrainedMemory ? WASM_OCRIA_OPTIONS : DEFAULT_OCRIA_OPTIONS
+        ),
+        layout: layout
+          ? tableNetFromOnnx(layout.model, layout.bytes, axial ? new Uint8Array(axial) : undefined)
+          : null,
       };
       this.loader = loader;
     } catch (err) {

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // The #[cfg(test)] unit tests of liteparse crates/liteparse/src/ocr/ocria/{img,det,page}.rs
-// (crates-v2.21.2), ported.
+// (crates-v2.23.3), ported. The tiling tests (dense_text, tile_*, dedup, stitch, shift_result,
+// large_lines, crop_rect) have no counterpart: tiling is not ported.
 
 import { describe, expect, test } from "bun:test";
 
@@ -10,6 +11,8 @@ import { faintBoxes } from "../../src/ocria/ocr/det-faint.js";
 import { minAreaRect } from "../../src/ocria/ocr/geometry.js";
 import type { Img, Quad } from "../../src/ocria/ocr/img.js";
 import { rot90 } from "../../src/ocria/ocr/img.js";
+import { readConf } from "../../src/ocria/ocr/engine.js";
+import { orderQuad } from "../../src/ocria/ocr/quad.js";
 import { readingFrame } from "../../src/ocria/ocr/page.js";
 import { cleanLatin, isShortToken } from "../../src/ocria/ocr/scripts.js";
 import { bicubicTab } from "../../src/ocria/ocr/warp.js";
@@ -87,6 +90,47 @@ describe("det.rs", () => {
     // taller than 0.8 of the row
     for (let y = 0; y < 20; y++) prob[y * 60 + 50] = 0.2;
     expect(faint(prob, mask, boxes, img)).toEqual([]);
+  });
+
+  test("a dropped component over the threshold is a candidate", () => {
+    const { prob, mask, boxes, img } = page();
+    // a "1" over the detector's threshold whose component scored under `min_score`: in the
+    // mask, but in no detected line
+    for (let y = 8; y < 12; y++) prob[y * 60 + 40] = 0.58;
+    const widened = Uint8Array.from(mask, (m, i) => (m || prob[i] > Math.fround(0.55) ? 1 : 0));
+    expect(faint(prob, widened, boxes, img).length).toBe(1);
+  });
+
+  test("a near-square box reads along its horizontal edge", () => {
+    // a lone "1": a pixel taller than wide
+    const q: Quad = [
+      [10, 10],
+      [37, 10],
+      [37, 38],
+      [10, 38],
+    ];
+    expect(orderQuad(q)).toEqual(q);
+    // a vertical line stays vertical
+    const o = orderQuad([
+      [10, 10],
+      [30, 10],
+      [30, 110],
+      [10, 110],
+    ]);
+    expect(Math.abs(o[1][1] - o[0][1])).toBeGreaterThan(Math.abs(o[1][0] - o[0][0]));
+  });
+});
+
+describe("mod.rs", () => {
+  test("read_conf weights by characters", () => {
+    const reads = [
+      { text: "a long confident line", conf: Math.fround(0.9), spans: [] },
+      { text: "x", conf: Math.fround(0.1), spans: [] },
+    ];
+    const c = readConf(reads);
+    expect(c).toBeGreaterThan(0.85);
+    expect(c).toBeLessThan(0.9);
+    expect(readConf([])).toBe(0);
   });
 });
 

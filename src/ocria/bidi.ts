@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/bidi.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/bidi.rs (crates-v2.23.3, Apache-2.0).
 
 // PDF content streams store right-to-left text in logical order already, so
 // liteparse never reverses characters; it only stops assuming that "left to

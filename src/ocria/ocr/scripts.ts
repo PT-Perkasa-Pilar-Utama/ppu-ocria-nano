@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr/ocria/page.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/ocr/ocria/page.rs (crates-v2.23.3, Apache-2.0).
 
 // The reading filters: script characters, lookalike folding, short tokens and junk.
 
@@ -213,6 +213,26 @@ export function isShortToken(text: string): boolean {
   const t = trim(text);
   const cs = chars(t);
   return t !== "" && charCount(t) <= 6 && !cs.some(isWhitespace) && cs.some(isAlphanumeric);
+}
+
+/**
+ * A table cell's symbol (a dash for "none", "?", "*") read at least this confidently. Rule
+ * fragments and specks read as "|", "." or "'", which are not symbols.
+ */
+export const SYMBOL_CONF: number = f32(0.75);
+
+const SYMBOLS = new Set(chars("-\u2013\u2014?*%#+=/~"));
+
+/**
+ * Whether `text` is a cell symbol: one to three characters, all from the symbols tables
+ * write in a cell of their own. The caller also checks that it sits in a row of text: a
+ * horizontal rule lies between rows, a cell's dash in the middle of one. Not currency signs:
+ * a table that sets "€" apart from its right-aligned amounts has one beside every number,
+ * and as items of their own they split and merge the amounts' cells.
+ */
+export function isTableSymbol(text: string, conf: number): boolean {
+  const cs = chars(trim(text));
+  return conf >= SYMBOL_CONF && cs.length >= 1 && cs.length <= 3 && cs.every((c) => SYMBOLS.has(c));
 }
 
 const JUNK_CONF = f32(0.8);

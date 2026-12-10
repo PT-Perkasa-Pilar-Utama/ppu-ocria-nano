@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of decoded_pixels in liteparse crates/liteparse/src/ocr/image.rs (crates-v2.21.2, Apache-2.0).
+// Port of decoded_pixels in liteparse crates/liteparse/src/ocr/image.rs (crates-v2.23.3, Apache-2.0).
 
 /**
  * RGBA pixels (from a canvas) as the RGB buffer the engine reads, with

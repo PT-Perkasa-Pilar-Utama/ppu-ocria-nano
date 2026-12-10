@@ -7,14 +7,14 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 
 import { Detector } from "../../src/ocria/ocr/det.js";
-import type { DetMeta, OcriaModels } from "../../src/ocria/ocr/engine.js";
+import type { OcriaModels } from "../../src/ocria/ocr/engine.js";
 import { DEFAULT_OCRIA_OPTIONS, OcriaEngine } from "../../src/ocria/ocr/engine.js";
 import type { Img, Quad } from "../../src/ocria/ocr/img.js";
 import { resizeArea, rot90 } from "../../src/ocria/ocr/img.js";
 import { splitGutters } from "../../src/ocria/ocr/gutters.js";
 import { crop } from "../../src/ocria/ocr/page.js";
-import { GROUPS, Recognizer, Router } from "../../src/ocria/ocr/rec.js";
-import { RECOGNIZER_FILES } from "../../src/model-catalogue.js";
+import { ModelLoader } from "../../src/core/model-loader.js";
+import { NodePlatformProvider } from "../../src/processor/platform.node.js";
 import { f32 } from "../../src/ocria/rust.js";
 import type { ImgFacts, OcrGolden } from "./ocr-golden.js";
 import {
@@ -22,9 +22,7 @@ import {
   facts,
   goldenNames,
   loadGolden,
-  loadModel,
   pagePixels,
-  readJson,
   sha,
   stages,
 } from "./ocr-golden.js";
@@ -32,22 +30,7 @@ import {
 let models: OcriaModels;
 
 beforeAll(async () => {
-  const rec = async (g: (typeof GROUPS)[number]): Promise<Recognizer> => {
-    const files = RECOGNIZER_FILES[g];
-    const meta = files.meta ? await readJson<{ visual_rtl?: boolean }>(files.meta) : {};
-    return Recognizer.create(
-      await loadModel(files.model),
-      await readJson<string[]>(files.charset),
-      meta.visual_rtl ?? false
-    );
-  };
-  const recs = await Promise.all(GROUPS.map(rec));
-  models = {
-    det: await loadModel("det"),
-    detMeta: await readJson<DetMeta>("detMeta"),
-    router: new Router(await loadModel("router")),
-    rec: async (g) => recs[g],
-  };
+  models = await new ModelLoader(new NodePlatformProvider(), {}, () => {}).ocrModels();
 });
 
 /** Quads with every coordinate as the f32 the Rust recorded. */

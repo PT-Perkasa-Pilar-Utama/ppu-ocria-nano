@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr/ocria/det.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/ocr/ocria/det.rs (crates-v2.23.3, Apache-2.0).
 
 // Text-line detector: a segmentation map from det.onnx, then connected
 // components expanded to line quads.
 
-import { asUsize, clamp, f32, remEuclid, roundTiesEven, totalCmp } from "../rust.js";
+import { asUsize, clamp, f32, remEuclid, roundTiesEven } from "../rust.js";
 import { floats } from "../util.js";
 import type { Img, Pt, Quad } from "./img.js";
 import { resizeArea } from "./img.js";
 import { boxPoints, components4, minAreaRect } from "./geometry.js";
+import {
+  adaptiveSide,
+  centre,
+  DISPLAY_RATIO,
+  inside,
+  mergeScales,
+  sortReading,
+} from "./det-adaptive.js";
 import { faintBoxes } from "./det-faint.js";
 import { mergeCollinear } from "./det-merge.js";
-import { minX, minY, norm, orderQuad } from "./quad.js";
+import { orderQuad } from "./quad.js";
 import type { Model } from "./model.js";
 import { infer } from "./model.js";
 
@@ -29,12 +37,32 @@ const MIN_SCORE = f32(0.6);
 export type Faint = { thresh: number; max: number };
 
 /**
- * A second detection pass for small print: when the median line height at the
- * first pass's scale is under `minH` input pixels (and the page has at least 8
- * lines), detect again with the long side scaled to bring lines to `targetH`,
- * at most `maxSide`.
+ * A second detection pass for small print. The page size a PDF declares says nothing about
+ * its text size (a broadsheet page saved as letter has 3 pt body text), so the trigger is
+ * the measured line height: when the `quantile` of line heights at the first pass's scale,
+ * weighted by line length, is under `minH` input pixels (and the page has at least 8 lines),
+ * detect again with the long side scaled to bring those lines to `targetH`, at most
+ * `maxSide` (and never above the image's own size). The two passes are then merged
+ * (`mergeScales`): the second pass's lines, plus first-pass lines it missed or broke up.
  */
-export type Adaptive = { minH: number; targetH: number; maxSide: number };
+export type Adaptive = {
+  minH: number;
+  targetH: number;
+  maxSide: number;
+  /**
+   * Which line height decides: the height this share (0..1) of the page's total line
+   * length lies under. The first pass misses much of a page's small print, so the lines
+   * it does find there are a minority of what it measures.
+   */
+  quantile: number;
+  /**
+   * Least share of the page the small lines (under `minH`) must cover. Missed small print
+   * sits in dense blocks the first pass already finds parts of (a newspaper's columns, a
+   * form's fine print); a chart's axis labels or a few footnote lines are short and
+   * scattered, read fine at the first pass, and gain nothing from the second.
+   */
+  minCover: number;
+};
 
 export type DetectorOptions = {
   longSide: number;
@@ -66,22 +94,28 @@ export class Detector {
     return (await this.detectWithFaint(img)).boxes;
   }
 
+  /** Line quads from the first pass alone, without the adaptive fine pass: enough to count a page's long lines, at a fraction of `detect`'s cost on dense pages. */
+  public async detectCoarse(img: Img): Promise<Quad[]> {
+    return (await this.detectAt(img, this.opts.longSide)).boxes;
+  }
+
   /** Line quads as `detect`, and the faint short-token candidates of the same pass. */
   public async detectWithFaint(img: Img): Promise<Detection> {
-    const first = await this.detectAt(img, this.opts.longSide);
+    const { boxes, scale, faint } = await this.detectAt(img, this.opts.longSide);
     const a = this.opts.adaptive;
-    if (!a || first.boxes.length < 8) return first;
-    const hs = first.boxes
-      .map((q) => f32(norm(f32(q[3][0] - q[0][0]), f32(q[3][1] - q[0][1])) * f32(first.scale)))
-      .sort(totalCmp);
-    const med = Math.max(hs[hs.length >> 1], 1);
-    if (med >= f32(a.minH)) return first;
-    const side =
-      Math.floor(
-        Math.min(asUsize(f32(f32(f32(this.opts.longSide) * f32(a.targetH)) / med)), a.maxSide) / 32
-      ) * 32;
-    if (side <= this.opts.longSide) return first;
-    return this.detectAt(img, side);
+    const second = a && adaptiveSide(a, this.opts.longSide, boxes, scale, img);
+    if (!second) return { boxes, faint };
+    const fine = await this.detectAt(img, second.side);
+    const merged = mergeScales(boxes, fine.boxes, f32(DISPLAY_RATIO * second.smallH));
+    sortReading(merged);
+    // a faint candidate inside a line kept from the first pass is part of that line
+    return {
+      boxes: merged,
+      faint: fine.faint.filter((f) => {
+        const c = centre(f);
+        return !merged.some((q) => inside(q, c));
+      }),
+    };
   }
 
   /**
@@ -159,12 +193,7 @@ export class Detector {
       boxes.push(orderQuad(quad));
     }
     if (this.merge > 0) boxes = mergeCollinear(boxes, this.merge);
-    // (row band of 8 px, then left edge); a stable sort
-    boxes.sort(
-      (a, b) =>
-        totalCmp(roundTiesEven(minY(a) / 8), roundTiesEven(minY(b) / 8)) ||
-        totalCmp(minX(a), minX(b))
-    );
+    sortReading(boxes);
     const f = this.opts.faint;
     const faint = f
       ? faintBoxes(

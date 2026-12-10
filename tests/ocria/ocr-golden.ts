@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Shared loading for the OCR-stage goldens in tests/fixtures/golden/ocr, which
-// LiteParse crates-v2.21.2 wrote through its ocria-nano engine (see
+// LiteParse crates-v2.23.3 wrote through its ocria-nano engine (see
 // scripts/golden/README.md).
 
 import { createHash } from "node:crypto";
@@ -66,6 +66,70 @@ export type OcrGolden = {
 };
 
 export type ImgFacts = { w: number; h: number; ch: number; sha: string };
+
+/** One recognizer reading as the Rust tuple: text, confidence, word spans as shares of the line (x0, x1). */
+export type RecRead = [string, number, Array<[number, number]>];
+
+/**
+ * `det.pass`: one detector pass. Boxes are quads (4 points). The page's own passes keep the plain key;
+ * the passes on a quarter-turned copy are under `turn.det.pass` and `retry.det.pass`.
+ */
+export type DetPassRecord = {
+  long_side: number;
+  scale: number;
+  boxes: number[][][];
+  faint: number[][][];
+};
+
+/** `det.detect`: one `detect_with_faint` call, after the small-print second pass (when `second`). */
+export type DetDetectRecord = {
+  second: boolean;
+  side: number | null;
+  small_h: number | null;
+  /** First- and second-pass boxes, only when `second`. */
+  first?: number[][][];
+  fine?: number[][][];
+  boxes: number[][][];
+  faint: number[][][];
+};
+
+/** `page.turn`: the first quarter-turn check. Fields after `tried` are absent when the check did not get that far. */
+export type PageTurnRecord = {
+  tried: boolean;
+  tall: boolean;
+  longer?: boolean;
+  margin?: number;
+  sampled?: boolean;
+  conf_turned?: number;
+  flip_turned?: boolean;
+  conf_upright?: number;
+  kept?: boolean;
+};
+
+/** `page.retry`: the sideways retry (LiteParse #667). Fields after `tried` are absent when the retry stopped earlier. */
+export type PageRetryRecord = {
+  router_sideways: boolean;
+  low_conf_sideways: boolean;
+  read_conf: number;
+  tried: boolean;
+  kept: boolean;
+  coarse_boxes?: number[][][];
+  long_turned?: number;
+  long_upright?: number;
+  full?: boolean;
+  margin?: number;
+  conf_turned?: number;
+  flip_turned?: boolean;
+};
+
+/** `route`: the router's page decision. `flip` is the router's own vote; `flip_hint` the caller's override. */
+export type RouteRecord = {
+  groups: number[];
+  flip: boolean;
+  share: number[];
+  orient_share: number[];
+  flip_hint: boolean | null;
+};
 
 export function goldenNames(): string[] {
   return readdirSync(GOLDEN_DIR)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of read_image_dpi / convert_image_to_pdf in liteparse crates/liteparse/src/conversion.rs
-// and load_ocr_page_image in ocr_merge.rs (crates-v2.21.2, Apache-2.0).
+// Port of read_image_dpi / image_to_pdf in liteparse crates/liteparse/src/image_pdf.rs (moved
+// from conversion.rs, unchanged) and load_ocr_page_image in ocr_merge.rs (crates-v2.23.3, Apache-2.0).
 
 // An image file becomes one page: LiteParse sizes the page in points from the
 // image's physical resolution and OCRs the image itself (`ocr_page_images`).
@@ -148,9 +148,16 @@ export const RULES_DPI = 150;
 
 /**
  * A page render as `table_model::features::RawRaster` holds it: `bpp` bytes
- * per pixel in PDFium's BGR(x) order, rows `stride` bytes apart.
+ * per pixel in PDFium's BGR(x) order, rows `stride` bytes apart, `dpi` pixels per inch.
  */
-export type RawRaster = { w: number; h: number; stride: number; bpp: number; buf: Uint8Array };
+export type RawRaster = {
+  w: number;
+  h: number;
+  stride: number;
+  bpp: number;
+  buf: Uint8Array;
+  dpi: number;
+};
 
 /**
  * LayoutNet's raster of an image page: the image area-resampled to the size
@@ -169,5 +176,5 @@ export function imageRaster(img: Img, page: Page): RawRaster {
     buf[i * 3 + 1] = r.data[i * 3 + 1];
     buf[i * 3 + 2] = r.data[i * 3];
   }
-  return { w, h, stride: w * 3, bpp: 3, buf };
+  return { w, h, stride: w * 3, bpp: 3, buf, dpi: RULES_DPI };
 }

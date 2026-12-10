@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the serde derives of liteparse crates/liteparse/src/types.rs, layout.rs and output/json.rs (crates-v2.21.2, Apache-2.0): field order, skipped fields and float types.
+// Port of the serde derives of liteparse crates/liteparse/src/types.rs, layout.rs and output/json.rs (crates-v2.23.3, Apache-2.0): field order, skipped fields and float types.
 
 import type { LayoutBlock, LayoutCell } from "../layout/types.js";
 import type {
   DocumentAnnotation,
   FormField,
+  OutlineTarget,
   StructureTree,
   StructureTreeElement,
 } from "../types/document.js";
@@ -224,11 +225,22 @@ function xfaPacketValue(x: XfaPacket): SerObject {
   };
 }
 
+/** `OutlineTarget` as serde writes it: `y_pdf` is `null`, not skipped, without a position. */
+function outlineValue(t: OutlineTarget): SerObject {
+  return {
+    level: t.level,
+    title: t.title,
+    page_index: t.page_index,
+    y_pdf: t.y_pdf === null ? null : f32v(t.y_pdf),
+  };
+}
+
 /** `ParseResultJson` as serde writes it. */
 export function parseResultValue(r: ParseResultJson): SerObject {
   return {
     total_pages: r.total_pages,
     pages: r.pages.map(pageValue),
+    outline: opt(r.outline, (o) => o.map(outlineValue)),
     page_errors: nonEmpty(r.page_errors.map((e) => ({ page: e.page, message: e.message }))),
     images: nonEmpty(r.images.map(imageValue)),
     image_error_count: r.image_error_count === 0 ? undefined : r.image_error_count,

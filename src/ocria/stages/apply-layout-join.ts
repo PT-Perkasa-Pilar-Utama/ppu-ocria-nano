@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/parser.rs (crates-v2.21.2, Apache-2.0): apply_layout, the part after block classification.
+// Port of liteparse crates/liteparse/src/parser.rs (crates-v2.23.3, Apache-2.0): apply_layout, the part after block classification.
 
-import { withModelBlocks } from "../layout/index.js";
 import type { PositionedBlock } from "../markdown-layout/block-types.js";
 import type { ParsedPage } from "../types/page.js";
 import { layoutBlocks } from "./layout-blocks.js";
@@ -31,8 +30,7 @@ export function applyLayoutPage(
     // A page with no structural decomposition reports an empty list,
     // not `null`: extraction *was* enabled, there was just nothing to
     // decompose.
-    const heuristic = layoutBlocks(page, blocks ?? []);
-    page.blocks = page.model_blocks.length === 0 ? heuristic : withModelBlocks(page, heuristic);
+    page.blocks = layoutBlocks(page, blocks ?? []);
   }
   return config.wantsMarkdown ? renderPageMarkdown(page, blocks) : null;
 }

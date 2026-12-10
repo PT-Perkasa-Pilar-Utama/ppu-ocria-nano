@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/stages.rs (crates-v2.21.2, Apache-2.0): rotate_back_ocr_deskew.
+// Port of liteparse crates/liteparse/src/stages.rs (crates-v2.23.3, Apache-2.0): rotate_back_ocr_deskew.
 
 import { f32 } from "../rust.js";
 import { rotateAbout } from "../ocr-merge/deskew.js";
@@ -22,6 +22,9 @@ import type { ParsedPage } from "../types/page.js";
  * so it comes back as the rect the OCR engine measured. Native items were
  * never rotated and stay put. Text and markdown do not change.
  *
+ * A page that was turned upright by whole quarter turns (`auto_upright_turns`) is turned back
+ * first, then the deskew.
+ *
  * Run it last, after `layoutBlocks` (whose boxes it moves) and after
  * `layoutComplexity` (which measures the upright frame). It clears
  * `ocr_deskew` on each page it moves, so a second call is a no-op. Pages
@@ -29,11 +32,53 @@ import type { ParsedPage } from "../types/page.js";
  */
 export function rotateBackOcrDeskew(pages: ParsedPage[]): void {
   for (const page of pages) {
+    const turns = page.auto_upright_turns ?? 0;
+    if (turns !== 0) {
+      // the field is absent when zero, as serde writes it
+      delete page.auto_upright_turns;
+      rotateBackAutoUpright(page, turns);
+    }
     const deg = page.ocr_deskew;
     if (deg == null) continue;
     page.ocr_deskew = null;
     rotateBackPage(page, deg);
   }
+}
+
+/**
+ * Inverse-rotate a page that was automatically turned `turns` CW quarter-turns
+ * (1 = 90° CW, 2 = 180°, 3 = 270° CW) to extract/layout upright, mapping
+ * output boxes back onto the original page coordinate frame.
+ */
+function rotateBackAutoUpright(page: ParsedPage, turns: number): void {
+  const wu = page.page_width;
+  const hu = page.page_height;
+  const back = (x: number, y: number, w: number, h: number): [number, number, number, number] => {
+    switch (turns) {
+      case 1:
+        return [y, f32(wu - f32(x + w)), h, w];
+      case 2:
+        return [f32(wu - f32(x + w)), f32(hu - f32(y + h)), w, h];
+      case 3:
+        return [f32(hu - f32(y + h)), x, h, w];
+      default:
+        return [x, y, w, h];
+    }
+  };
+  const rect = (r: Rect): void => {
+    [r.x, r.y, r.width, r.height] = back(r.x, r.y, r.width, r.height);
+  };
+  for (const item of page.text_items) {
+    [item.x, item.y, item.width, item.height] = back(item.x, item.y, item.width, item.height);
+    for (const w of item.words) [w.x, w.y, w.width, w.height] = back(w.x, w.y, w.width, w.height);
+  }
+  for (const block of page.blocks ?? []) {
+    if (block.bbox !== undefined) rect(block.bbox);
+    for (const cell of [...(block.header ?? []), ...(block.rows ?? []).flat()]) {
+      if (cell.bbox !== undefined) rect(cell.bbox);
+    }
+  }
+  if (turns === 1 || turns === 3) [page.page_width, page.page_height] = [hu, wu];
 }
 
 function rotateBackPage(page: ParsedPage, deg: number): void {

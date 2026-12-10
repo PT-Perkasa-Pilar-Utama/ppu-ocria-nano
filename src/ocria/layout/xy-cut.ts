@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.21.2, Apache-2.0): xy_cut_order, find_gap and xy_cut.
+// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.23.3, Apache-2.0): xy_cut_order, find_gap and xy_cut.
 
 import { f32, totalCmp } from "../rust.js";
 import type { LayoutBlock } from "./types.js";

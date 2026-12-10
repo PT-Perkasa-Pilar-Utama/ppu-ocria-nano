@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.21.2, Apache-2.0): with_model_blocks.
+// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.23.3, Apache-2.0): with_model_blocks.
 
 import { f32, trim } from "../rust.js";
 import { BLOCK_CLASSES } from "../table-model/types.js";

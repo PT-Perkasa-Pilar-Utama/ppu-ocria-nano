@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.21.2, Apache-2.0): blocks_for_page.
+// Port of liteparse crates/liteparse/src/layout.rs (crates-v2.23.3, Apache-2.0): blocks_for_page.
 
 import type { PositionedBlock } from "../markdown-layout/block-types.js";
 import type { ParsedPage } from "../types/page.js";

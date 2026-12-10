@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/types.rs and parser.rs (crates-v2.21.2, Apache-2.0): the result types the output stage reads.
+// Port of liteparse crates/liteparse/src/types.rs and parser.rs (crates-v2.23.3, Apache-2.0): the result types the output stage reads.
 
 import type { Rect } from "../types/geometry.js";
-import type { PageError } from "../types/document.js";
+import type { OutlineTarget, PageError } from "../types/document.js";
 import type { ParsedPage } from "../types/page.js";
 
 /**
@@ -33,12 +33,14 @@ export type XfaPacket = {
 
 /**
  * The fields of `ParseResult` that `format_json_result` reads. The other fields
- * (`text`, `outline`, `screenshots`, `creator`, `producer`, `doc_meta`) never
+ * (`text`, `screenshots`, `creator`, `producer`, `doc_meta`) never
  * reach the JSON output.
  */
 export type ParseResult = {
   total_pages: number;
   pages: ParsedPage[];
+  /** The document's bookmarks, empty when it has none. */
+  outline: OutlineTarget[];
   page_errors: PageError[];
   images: ExtractedImage[];
   image_error_count: number;

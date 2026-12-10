@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of LiteParse::parse_resolved in liteparse crates/liteparse/src/parser.rs (crates-v2.21.2, Apache-2.0),
+// Port of LiteParse::parse_resolved in liteparse crates/liteparse/src/parser.rs (crates-v2.23.3, Apache-2.0),
 // for a PDF with the configuration the goldens record (see docs/port-progress/pdf.md).
 
 // The stages run in parse_resolved's order: open, outline, extract, table inputs, OCR render and
@@ -9,15 +9,16 @@
 
 import { mergeOcrResults } from "../../ocria/ocr-merge/index.js";
 import { projectPagesForMarkdown } from "../../ocria/projection/index.js";
-import type { ProjSignals } from "../../ocria/projection/signals.js";
-import { resegmentByModelBlocks } from "../../ocria/resegment/index.js";
 import { applyLayoutBlocks } from "../../ocria/stages/apply-layout-join.js";
 import { documentSignals } from "../../ocria/stages/document-signals.js";
 import { extractBlocks } from "../../ocria/stages/extract-blocks.js";
+import type { LayoutInputs } from "../../ocria/stages/layout-model.js";
+import {
+  markOcrLayoutInputs,
+  projectWithSignals,
+  runLayoutModel,
+} from "../../ocria/stages/layout-model.js";
 import { rotateBackOcrDeskew } from "../../ocria/stages/rotate-back.js";
-import { isWhitespace } from "../../ocria/rust.js";
-import type { PageInput } from "../../ocria/table-model/index.js";
-import { defaultDecodeOptions, runPage } from "../../ocria/table-model/index.js";
 import { hasImg } from "../../ocria/table-model/net-onnx.js";
 import type { ParseModels } from "../../ocria/pipeline/parse-image.js";
 import type { ParsedPage, Page } from "../../ocria/types/page.js";
@@ -68,8 +69,8 @@ function buildTableInputs(
   pages: readonly Page[],
   render: boolean,
   withImg: boolean
-): Array<[number, PageInput]> {
-  const inputs: Array<[number, PageInput]> = [];
+): LayoutInputs {
+  const inputs: LayoutInputs = [];
   for (const p of pages) {
     const page = document.page(p.page_number - 1);
     try {
@@ -83,41 +84,13 @@ function buildTableInputs(
 }
 
 /** `render_table_inputs`: add the page renders the model reads its ruling lines and image from. */
-function renderTableInputs(
-  document: Document,
-  inputs: Array<[number, PageInput]>,
-  withImg: boolean
-): void {
+function renderTableInputs(document: Document, inputs: LayoutInputs, withImg: boolean): void {
   for (const [pageNumber, input] of inputs) {
     const page = document.page(pageNumber - 1);
     try {
       attachRender(input, page, true, withImg);
     } finally {
       page.close();
-    }
-  }
-}
-
-/**
- * A page whose text is now mostly OCR (an invisible old OCR layer or a garbled layer replaced by
- * fresh OCR) is an OCR page for the table model too: built from the PDF's characters, its units
- * would rebuild tables out of the discarded layer.
- */
-function markOcrPages(inputs: Array<[number, PageInput]>, pages: readonly Page[]): void {
-  for (const [pageNumber, input] of inputs) {
-    if (input.ocr) continue;
-    const page = pages.find((p) => p.page_number === pageNumber);
-    if (page === undefined) continue;
-    let ocr = 0;
-    let all = 0;
-    for (const item of page.text_items) {
-      const n = Array.from(item.text).filter((c) => !isWhitespace(c)).length;
-      all += n;
-      if (item.confidence != null) ocr += n;
-    }
-    if (all > 0 && ocr * 5 >= all * 4) {
-      input.ocr = true;
-      input.units = [];
     }
   }
 }
@@ -134,8 +107,9 @@ export async function parsePdf(
   const net = models.layout;
   let pages: Page[];
   let outlineTargets: ReturnType<typeof outline>;
-  let tableInputs: Array<[number, PageInput]> = [];
+  let tableInputs: LayoutInputs = [];
   let reflatten: ReadonlySet<number> = new Set();
+  let deferRenders = false;
   const document = open(lib, bytes, options.password, []);
   try {
     outlineTargets = outline(document);
@@ -152,9 +126,10 @@ export async function parsePdf(
     put("extract.pages", pages);
     // The units come from this document, which extraction has run on (PDFium reports slightly
     // different character boxes on a page it has extracted). The page renders are made later from
-    // a reopened document, overlapping OCR in the Rust, unless extraction flattened something: a
-    // reopened document renders the same only when it flattened nothing.
-    const deferRenders = !extracted.flattened_form_widgets;
+    // a reopened document, overlapping OCR in the Rust, unless extraction flattened something or
+    // turned a page upright: a reopened document renders the same only when it did neither.
+    deferRenders =
+      !extracted.flattened_form_widgets && pages.every((p) => (p.auto_upright_turns ?? 0) === 0);
     if (net) tableInputs = buildTableInputs(document, pages, !deferRenders, hasImg(net));
     put("table.inputs", tableInputs);
   } finally {
@@ -170,40 +145,25 @@ export async function parsePdf(
       models.engine,
       renderOptions(options.dpi, reflatten)
     );
-    if (net && reflatten.size === 0) renderTableInputs(ocrDocument, tableInputs, hasImg(net));
+    if (net && deferRenders) renderTableInputs(ocrDocument, tableInputs, hasImg(net));
   } finally {
     ocrDocument.close();
   }
   put("merge.input", { pages, outcomes, ocr_failure_fatal: true, emit_word_boxes: true });
   mergeOcrResults(pages, outcomes, true, true);
   put("merge.pages", pages);
-  markOcrPages(tableInputs, pages);
+  markOcrLayoutInputs(pages, tableInputs);
 
-  const signals = new Map<number, ProjSignals>();
-  const parsed = projectPagesForMarkdown(pages, tableInputs.length > 0 ? signals : undefined);
+  const [parsed, signals] =
+    tableInputs.length > 0
+      ? projectWithSignals(pages, true)
+      : [projectPagesForMarkdown(pages), new Map()];
   if (tableInputs.length > 0) {
     put("project.pages", parsed);
     put("project.signals", Object.fromEntries(signals));
     put("table.inputs.final", tableInputs);
   }
-  if (net) {
-    for (const [pageNumber, input] of tableInputs) {
-      const pm = await runPage(
-        net,
-        null,
-        input,
-        signals.get(pageNumber) ?? null,
-        defaultDecodeOptions()
-      );
-      const pp = parsed.find((p) => p.page_number === pageNumber);
-      if (pp === undefined) continue;
-      pp.model_tables = pm.tables;
-      pp.model_classes = pm.classes;
-      pp.model_blocks = pm.blocks;
-      // split lines the projection ran across two of the model's blocks (narrow gutters)
-      resegmentByModelBlocks(pp);
-    }
-  }
+  if (net) await runLayoutModel(net, parsed, tableInputs, signals);
   const docSignals = documentSignals(parsed, options.keepHeadersFooters);
   const blockOptions = {
     outline: outlineTargets,

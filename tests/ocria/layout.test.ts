@@ -271,6 +271,7 @@ describe("with_model_blocks and the XY-cut order", () => {
     bbox: r,
     class: cls,
     text,
+    prec: [],
   });
 
   test("model blocks replace text blocks, a kept table keeps its items, columns read left to right", () => {

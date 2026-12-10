@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/parser.rs (crates-v2.21.2, Apache-2.0): the OCR loop of parse_resolved, and recognize_rasters.
+// Port of liteparse crates/liteparse/src/parser.rs (crates-v2.23.3, Apache-2.0): the OCR loop of parse_resolved, and recognize_rasters.
 
 // The Rust keeps a window of in-flight recognitions and renders the next page as soon as one
 // ends, so renders overlap recognition. One thread runs this port, so the pass renders a page,

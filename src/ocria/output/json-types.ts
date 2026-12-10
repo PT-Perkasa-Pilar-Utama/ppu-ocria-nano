@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/output/json.rs (crates-v2.21.2, Apache-2.0): the JSON output structs.
+// Port of liteparse crates/liteparse/src/output/json.rs (crates-v2.23.3, Apache-2.0): the JSON output structs.
 
 import type { LayoutBlock } from "../layout/types.js";
-import type { DocumentAnnotation, FormField, PageError, StructureTree } from "../types/document.js";
+import type {
+  DocumentAnnotation,
+  FormField,
+  OutlineTarget,
+  PageError,
+  StructureTree,
+} from "../types/document.js";
 import type { Rect, VectorGraphics } from "../types/geometry.js";
 import type { XfaPacket } from "./types.js";
 
@@ -64,6 +70,9 @@ export type JsonImage = {
 export type ParseResultJson = {
   total_pages: number;
   pages: JsonPage[];
+  /** Document outline, when formatting a complete parse result. Page-only formatting cannot
+   * determine whether a document has bookmarks. */
+  outline?: OutlineTarget[];
   page_errors: PageError[];
   images: JsonImage[];
   image_error_count: number;

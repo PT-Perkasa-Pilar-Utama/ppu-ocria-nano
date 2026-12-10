@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/resegment.rs (crates-v2.21.2, Apache-2.0): reordering leaves by model column.
+// Port of liteparse crates/liteparse/src/resegment.rs (crates-v2.23.3, Apache-2.0): reordering leaves by model column.
 
 import { samePath } from "../table-model/signals.js";
 import type { ModelBlock } from "../table-model/types.js";

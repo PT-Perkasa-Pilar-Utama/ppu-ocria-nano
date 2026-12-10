@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/resegment.rs (crates-v2.21.2, Apache-2.0): column resegmentation from the layout model's blocks.
+// Port of liteparse crates/liteparse/src/resegment.rs (crates-v2.23.3, Apache-2.0): column resegmentation from the layout model's blocks.
 
 // On dense multi-column pages with narrow gutters the projection can build one line across two
 // columns ("caved in and signed an Halifax went hunting with ..."), and the XY-cut leaf then holds
@@ -22,6 +22,7 @@ import { splitCandidates, splitLines } from "./split.js";
 import { F32_MAX, MARGINAL_MAX_WIDTH, MARGINAL_MIN_NUMERIC } from "./types.js";
 
 export { numericToken };
+export { reorderByModelOrder } from "./reorder.js";
 
 /** The smallest model block containing a point (nested blocks: the inner one). */
 function blockAt(blocks: readonly ModelBlock[], x: number, y: number): number | null {

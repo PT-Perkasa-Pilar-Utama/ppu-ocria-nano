@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/resegment.rs (crates-v2.21.2, Apache-2.0): numeric_token.
+// Port of liteparse crates/liteparse/src/resegment.rs (crates-v2.23.3, Apache-2.0): numeric_token.
 
 import { charCount } from "../rust.js";
 import { trimEndChars } from "../rust-extra.js";

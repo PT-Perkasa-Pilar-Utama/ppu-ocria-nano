@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): render_pages_for_ocr_capped, fitting_dpi, mask_native_text.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): render_pages_for_ocr_capped, fitting_dpi, mask_native_text.
 
 // Not ported, because `PdfOptions` cannot reach it: caller-supplied page images, grayscale
 // rasters (the OCRia engine takes RGB), form-field rendering, request fields.
 
 import { f32, trim } from "../../ocria/rust.js";
 import { garbledScope } from "../../ocria/ocr-merge/garbled-scope.js";
-import { isUnusableNative, nativeTextLength } from "../../ocria/ocr-merge/native.js";
+import { isOblique, isUnusableNative, nativeTextLength } from "../../ocria/ocr-merge/native.js";
 import { pageIsGarbled } from "../../ocria/ocr-merge/garbled-scope.js";
 import type { Rect } from "../../ocria/types/geometry.js";
 import type { Page } from "../../ocria/types/page.js";
@@ -76,6 +76,7 @@ export function fittingDpi(
 /**
  * `mask_native_text`: paint the boxes of the native text items the merge keeps white in an RGB
  * raster of `page`, widened by one point, so OCR only sees what the text layer does not cover.
+ * Oblique items are left alone: their box covers far more than their ink.
  */
 export function maskNativeText(
   pixels: Uint8Array,
@@ -89,7 +90,7 @@ export function maskNativeText(
   const sx = f32(width / page.page_width);
   const sy = f32(height / page.page_height);
   for (const item of page.text_items) {
-    if (isUnusableNative(item) || trim(item.text) === "") continue;
+    if (isUnusableNative(item) || isOblique(item) || trim(item.text) === "") continue;
     const x0 = Math.max(Math.floor(f32(f32(item.x - MASK_MARGIN_PT) * sx)), 0);
     const y0 = Math.max(Math.floor(f32(f32(item.y - MASK_MARGIN_PT) * sy)), 0);
     const x1 = Math.min(

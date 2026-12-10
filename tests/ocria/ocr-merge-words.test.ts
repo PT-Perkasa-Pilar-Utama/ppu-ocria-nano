@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the word-box, rotation and figure tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0).
+// Port of the word-box, rotation and figure tests in liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0).
 
 import { describe, expect, test } from "bun:test";
 
@@ -135,8 +135,14 @@ describe("rotation", () => {
       ],
       faint: false,
     };
-    const item = mergeOcrPage([line], 72).text_items[0];
+    const page = mergeOcrPage([line], 72);
+    const item = page.text_items[0];
     expect([item.rotation, item.x, item.y, item.width, item.height]).toEqual([0, 5, 10, 90, 10]);
+    // the turn is recorded for `rotate_back_ocr_deskew`; an upright page records none
+    expect(page.auto_upright_turns).toBe(1);
+    expect(
+      mergeOcrPage([ocrResult("Invoice total amount", [10, 5, 110, 20])], 72)
+    ).not.toHaveProperty("auto_upright_turns");
     expect(wordRects(item)).toEqual([
       ["Invoice", 5, 10, 35, 10],
       ["total", 45, 10, 20, 10],

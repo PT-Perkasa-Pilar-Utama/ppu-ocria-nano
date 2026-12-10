@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): native text usability and sparseness.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): native text usability and sparseness.
 
-import { chars, f32 } from "../rust.js";
+import { chars, f32, isAlphabetic, isUppercase } from "../rust.js";
 import type { Page } from "../types/page.js";
 import type { TextItem } from "../types/text-item.js";
-import { isAscii, isAsciiAlphabetic, lowerChar, toAsciiLowercase, utf8Len } from "../rust-extra.js";
+import {
+  isAscii,
+  isAsciiAlphabetic,
+  isAsciiDigit,
+  lowerChar,
+  remEuclidF32,
+  splitWhitespace,
+  toAsciiLowercase,
+  utf8Len,
+} from "../rust-extra.js";
 
 /**
  * Precomposed Latin vowels carrying diacritics, lowercase. Without these,
@@ -23,20 +32,57 @@ const ACCENTED_VOWELS: ReadonlySet<string> = new Set(
 /** Below this many bytes of usable native text a page counts as having no text of its own. */
 const MIN_NATIVE_TEXT_LEN = 20;
 
+/**
+ * Codes and identifiers carry no vowel signal: a token with a digit, `_` or `[` ("1044R",
+ * "VDD_HV", "PC[13]"), a URL or address, or a short all-caps one ("CLTN", "HCKC", "BSDS"). A timetable, a pinout
+ * or a code table is mostly these, and counting them put whole clean pages under the garble
+ * floor, so their text layer was replaced by OCR. Substitution garble decodes to word-like
+ * tokens, which are still counted.
+ */
+function isCodeToken(tok: string): boolean {
+  const cs = chars(tok);
+  if (cs.some((c) => isAsciiDigit(c) || c === "_" || c === "[" || c === "/" || c === "@")) {
+    return true;
+  }
+  if (tok.includes("www.")) return true;
+  const letters = cs.filter(isAlphabetic).length;
+  return letters <= 5 && cs.every((c) => !isAlphabetic(c) || isUppercase(c));
+}
+
 /** (ASCII letters, vowels among them, plus accented Latin vowels) in `text`. */
 export function countLettersAndVowels(text: string): [number, number] {
   let letters = 0;
   let vowels = 0;
-  for (const ch of text) {
-    if (isAsciiAlphabetic(ch)) {
-      letters++;
-      if ("aeiou".includes(toAsciiLowercase(ch))) vowels++;
-    } else if (!isAscii(ch) && chars(lowerChar(ch)).some((c) => ACCENTED_VOWELS.has(c))) {
-      letters++;
-      vowels++;
+  for (const tok of splitWhitespace(text)) {
+    if (isCodeToken(tok)) continue;
+    for (const ch of tok) {
+      if (isAsciiAlphabetic(ch)) {
+        letters++;
+        if ("aeiou".includes(toAsciiLowercase(ch))) vowels++;
+      } else if (!isAscii(ch) && chars(lowerChar(ch)).some((c) => ACCENTED_VOWELS.has(c))) {
+        letters++;
+        vowels++;
+      }
     }
   }
   return [letters, vowels];
+}
+
+/** Letters outside Latin script (accented Latin vowels and other Latin letters excluded). */
+export function otherScriptLetters(text: string): number {
+  let n = 0;
+  for (const c of text) {
+    const o = c.codePointAt(0) ?? 0;
+    if (
+      isAlphabetic(c) &&
+      !isAscii(c) &&
+      !(o >= 0xc0 && o <= 0x24f) &&
+      !(o >= 0x1e00 && o <= 0x1eff)
+    ) {
+      n++;
+    }
+  }
+  return n;
 }
 
 /**
@@ -50,6 +96,24 @@ export function isLikelyGarbled(text: string): boolean {
   const [letters, vowels] = countLettersAndVowels(text);
   if (letters < 10) return false;
   return vowels * 10 < letters;
+}
+
+/**
+ * Degrees a native item's baseline may sit off a multiple of 90 and still count as
+ * axis-aligned text. Diagonal watermarks run at 30-60; posters and slides tilt design text
+ * by 10-15, which must keep blocking duplicate OCR lines.
+ */
+const OBLIQUE_MIN_DEG = 20;
+
+/**
+ * A native item drawn at an oblique angle, such as a diagonal watermark across a scan.
+ * Its axis-aligned box is far larger than its ink (a 45 degree line's box is a square as wide
+ * as the line is long), so it neither says how much of the page the text layer covers
+ * nor where OCR lines would duplicate it.
+ */
+export function isOblique(item: TextItem): boolean {
+  const off = remEuclidF32(item.rotation, 90);
+  return Math.min(off, f32(90 - off)) > OBLIQUE_MIN_DEG;
 }
 
 /**
@@ -81,7 +145,9 @@ export function pageHasSparseNativeText(page: Page): boolean {
   const pageArea = f32(page.page_width * page.page_height);
   let textBboxArea = 0;
   for (const item of page.text_items) {
-    if (!isUnusableNative(item)) textBboxArea = f32(textBboxArea + f32(item.width * item.height));
+    if (!isUnusableNative(item) && !isOblique(item)) {
+      textBboxArea = f32(textBboxArea + f32(item.width * item.height));
+    }
   }
   const textCoverage = pageArea > 0 ? f32(textBboxArea / pageArea) : 0;
   return textLength < MIN_NATIVE_TEXT_LEN || textCoverage < f32(0.15);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): garbled_scope and the page-level garbled checks.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): garbled_scope and the page-level garbled checks.
 
 import { f32, isWhitespace } from "../rust.js";
 import type { Page } from "../types/page.js";
@@ -13,10 +13,13 @@ import {
   symbolIntrusions,
   symbolsAreGarbled,
   tokensAreGarbled,
+  unmappedAreGarbled,
+  unmappedChars,
 } from "./garble-signals.js";
+import { EncodingSlips } from "./encoding-slips.js";
 import type { MisreadByChar } from "./misread.js";
 import { baseFontName, MISREAD_MIN_TAILS, MISREAD_MIN_WORDS, misreadGlyphs } from "./misread.js";
-import { countLettersAndVowels } from "./native.js";
+import { countLettersAndVowels, otherScriptLetters } from "./native.js";
 import { malformedTokens } from "./script-of.js";
 
 /**
@@ -90,6 +93,10 @@ export function garbledScope(page: Page): GarbledScope {
   let totalLetters = 0;
   let totalVowels = 0;
   const perFont = new Map<string | null, Pair>();
+  // Letters of other scripts (Cyrillic, Greek, ...): the vowel ratio reads Latin text only, so
+  // a page or font that is mostly another script is not judged by its few Latin words.
+  const perFontOther = new Map<string | null, number>();
+  let totalOther = 0;
   // Complex-script text with unmapped conjunct / ligature glyphs (see `scriptIntrusions`).
   const perFontScript = new Map<string | null, Pair>();
   let totalScript = 0;
@@ -105,9 +112,16 @@ export function garbledScope(page: Page): GarbledScope {
   const perFontTok = new Map<string | null, Pair>();
   let totalJudged = 0;
   let totalMalformed = 0;
+  // Glyphs with no mapping at all (see `unmappedChars`).
+  const perFontUnmapped = new Map<string | null, Pair>();
+  let totalUnmapped = 0;
+  let totalVisible = 0;
   // Misread glyphs (see `misreadGlyphs`), per base font: intruding char -> its distinct
   // words and the distinct tails it opens.
   const perBaseMisread = new Map<string | null, MisreadByChar>();
+  // Text in the wrong code page or in visual order (see `EncodingSlips`).
+  const perFontSlips = new Map<string | null, EncodingSlips>();
+  const totalSlips = new EncodingSlips();
   for (const it of page.text_items) {
     const font = it.font_name ?? null;
     if (!it.math && !isSymbolFont(font)) {
@@ -133,6 +147,11 @@ export function garbledScope(page: Page): GarbledScope {
       totalCtrl += c;
       totalChars += n;
       tally(perFontCtrl, font, c, n);
+      // (glyphs PDFium already flagged as unmappable are judged by `nativeTextLength`)
+      const [u, vis] = it.has_unicode_map_error ? [0, 0] : unmappedChars(it.text);
+      totalUnmapped += u;
+      totalVisible += vis;
+      tally(perFontUnmapped, font, u, vis);
       const [j, m] = malformedTokens(it.text);
       totalJudged += j;
       totalMalformed += m;
@@ -144,7 +163,18 @@ export function garbledScope(page: Page): GarbledScope {
     const [l, v] = countLettersAndVowels(it.text);
     totalLetters += l;
     totalVowels += v;
+    const o = otherScriptLetters(it.text);
+    totalOther += o;
+    perFontOther.set(font, (perFontOther.get(font) ?? 0) + o);
     tally(perFont, font, l, v);
+    const slips = EncodingSlips.of(it.text);
+    totalSlips.add(slips);
+    let fontSlips = perFontSlips.get(font);
+    if (!fontSlips) {
+      fontSlips = new EncodingSlips();
+      perFontSlips.set(font, fontSlips);
+    }
+    fontSlips.add(slips);
     const [sc, intr] = scriptIntrusions(it.text);
     totalScript += sc;
     totalIntrusions += intr;
@@ -156,23 +186,30 @@ export function garbledScope(page: Page): GarbledScope {
   }
 
   if (
-    ratioIsGarbled(totalLetters, totalVowels) ||
+    (ratioIsGarbled(totalLetters, totalVowels) && totalOther <= totalLetters) ||
     intrusionsAreGarbled(totalScript, totalIntrusions) ||
     symbolsAreGarbled(totalSymLetters, totalSym) ||
     controlsAreGarbled(totalCtrl, totalChars) ||
-    tokensAreGarbled(totalJudged, totalMalformed)
+    tokensAreGarbled(totalJudged, totalMalformed) ||
+    unmappedAreGarbled(totalUnmapped, totalVisible) ||
+    totalSlips.garbled()
   ) {
     return { kind: "WholePage" };
   }
 
   const minShare = Math.ceil(f32(f32(totalLetters) * GARBLE_MIN_FONT_SHARE));
   const fonts = new Set<string | null>();
-  for (const font of badFonts(perFont, (l, v) => l >= minShare && ratioIsGarbled(l, v)))
-    fonts.add(font);
+  for (const [font, [l, v]] of perFont) {
+    if (l >= minShare && ratioIsGarbled(l, v) && (perFontOther.get(font) ?? 0) <= l) {
+      fonts.add(font);
+    }
+  }
   for (const font of badFonts(perFontScript, intrusionsAreGarbled)) fonts.add(font);
   for (const font of badFonts(perFontSymbol, symbolsAreGarbled)) fonts.add(font);
   for (const font of badFonts(perFontCtrl, controlsAreGarbled)) fonts.add(font);
   for (const font of badFonts(perFontTok, tokensAreGarbled)) fonts.add(font);
+  for (const font of badFonts(perFontUnmapped, unmappedAreGarbled)) fonts.add(font);
+  for (const [font, slips] of perFontSlips) if (slips.garbled()) fonts.add(font);
   // A misread glyph condemns every subset of its base font on the page: a producer that
   // wrote one subset's map wrong wrote the others the same way, and the body subset's few
   // misreads ("maGor") are too sparse to judge alone.

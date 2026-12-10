@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): calculate_page_complexity and its helpers.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): calculate_page_complexity and its helpers.
 
 import { f32, isWhitespace } from "../../ocria/rust.js";
 import { pageIsGarbled } from "../../ocria/ocr-merge/garbled-scope.js";
-import { isUnusableNative } from "../../ocria/ocr-merge/native.js";
+import { isOblique, isUnusableNative } from "../../ocria/ocr-merge/native.js";
 import { utf8Len } from "../../ocria/rust-extra.js";
 import type { Page } from "../../ocria/types/page.js";
 import type { TextItem } from "../../ocria/types/text-item.js";
@@ -163,7 +163,9 @@ export function calculatePageComplexity(page: Page, pageObj: PdfPage): PageCompl
   const largestImageCoverage = pageArea > 0 ? Math.min(f32(largestImageArea / pageArea), 1) : 0;
   let textBboxArea = 0;
   for (const item of page.text_items) {
-    if (!isUnusableNative(item)) textBboxArea = f32(textBboxArea + f32(item.width * item.height));
+    if (!isUnusableNative(item) && !isOblique(item)) {
+      textBboxArea = f32(textBboxArea + f32(item.width * item.height));
+    }
   }
   const textCoverage = pageArea > 0 ? f32(textBboxArea / pageArea) : 0;
 

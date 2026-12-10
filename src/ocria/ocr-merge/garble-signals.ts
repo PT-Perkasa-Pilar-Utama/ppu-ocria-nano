@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): per-text garble signals and their thresholds.
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): per-text garble signals and their thresholds.
 
 import { chars, cp, f32, isAlphabetic, isWhitespace } from "../rust.js";
 import { isAsciiGraphic, isControl, toAsciiLowercase } from "../rust-extra.js";
@@ -19,6 +19,13 @@ const INTRUSION_MIN_RATE = f32(0.015);
  */
 const SYMBOL_MIN = 20;
 const SYMBOL_MIN_RATE = f32(0.03);
+
+/**
+ * Fewest unmapped glyphs, and their least share of the visible characters, for text to count as
+ * garbled: a stray unmapped bullet or logo glyph stays under it.
+ */
+const UNMAPPED_MIN = 10;
+const UNMAPPED_MIN_RATE = f32(0.15);
 
 const CONTROL_MIN = 5;
 const CONTROL_MIN_RATE = f32(0.02);
@@ -145,6 +152,28 @@ export function controlChars(text: string): [number, number] {
     else if (!isWhitespace(c)) visible++;
   }
   return [ctrl, visible + ctrl];
+}
+
+/**
+ * (unmapped glyphs, visible characters) in `text`: U+FFFD, which PDF text extraction yields for
+ * a glyph its font maps to nothing usable, and private-use code points, which a font without a
+ * ToUnicode map reports for its own glyph ids. A page of "����� ��������" reads as nothing.
+ * Symbol fonts (whose private-use codes are their glyphs) are left out by the caller.
+ */
+export function unmappedChars(text: string): [number, number] {
+  let unmapped = 0;
+  let visible = 0;
+  for (const c of text) {
+    if (isWhitespace(c)) continue;
+    visible++;
+    const o = cp(c);
+    if (c === "\u{FFFD}" || (o >= 0xe000 && o <= 0xf8ff)) unmapped++;
+  }
+  return [unmapped, visible];
+}
+
+export function unmappedAreGarbled(unmapped: number, charCount: number): boolean {
+  return unmapped >= UNMAPPED_MIN && unmapped >= f32(f32(charCount) * UNMAPPED_MIN_RATE);
 }
 
 export function controlsAreGarbled(ctrl: number, charCount: number): boolean {

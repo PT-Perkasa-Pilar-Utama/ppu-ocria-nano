@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.21.2, Apache-2.0): OCR result filters (rule artifacts, native overlap, table-border cleaning).
+// Port of liteparse crates/liteparse/src/ocr_merge.rs (crates-v2.23.3, Apache-2.0): OCR result filters (rule artifacts, native overlap, table-border cleaning).
 
 import { chars, f32, isAlphanumeric, totalCmp, trim } from "../rust.js";
 import type { TextItem } from "../types/text-item.js";
+import { isOblique } from "./native.js";
 import { isAsciiDigit, trimEndChars, trimStartChars } from "../rust-extra.js";
 
 /**
@@ -50,6 +51,7 @@ export function nativeWidthCoverage(
   if (w <= 0) return 1;
   const spans: Array<[number, number]> = [];
   for (const it of items) {
+    if (isOblique(it)) continue;
     const v = f32(Math.min(f32(y + h), f32(it.y + it.height)) - Math.max(y, it.y));
     if (!(v > f32(0.5 * Math.min(h, it.height)))) continue;
     const a = Math.max(it.x, x);
@@ -68,7 +70,10 @@ export function nativeWidthCoverage(
   return f32(covered / w);
 }
 
-/** Check if an OCR bounding box overlaps with any existing text item. */
+/**
+ * Whether an OCR box overlaps a native text item, within `tolerance`. Oblique native items
+ * (see `isOblique`) never count: a diagonal watermark's box spans text it does not cover.
+ */
 export function overlapsExistingText(
   items: readonly TextItem[],
   ocrX: number,
@@ -78,6 +83,7 @@ export function overlapsExistingText(
   tolerance: number
 ): boolean {
   for (const item of items) {
+    if (isOblique(item)) continue;
     const itemRight = f32(item.x + item.width);
     const itemBottom = f32(item.y + item.height);
     const overlapX =

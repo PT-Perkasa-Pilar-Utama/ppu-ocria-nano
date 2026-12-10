@@ -196,10 +196,10 @@ describe("commands", () => {
     for (const pin of Object.values(MODEL_FILES)) expect(out).toContain(pin.name);
     expect(out).toContain(MODEL_REVISION);
     const json = JSON.parse((await run(["models", "--format", "json"])).out);
-    expect(json.version).toBe("1.0.0");
+    expect(json.version).toBe("1.5.0");
     expect(json.revision).toBe(MODEL_REVISION);
     expect(json.files).toHaveLength(Object.keys(MODEL_FILES).length);
-    expect(json.files[0]).toMatchObject({ role: "det", name: "det.onnx", size: 347580 });
+    expect(json.files[0]).toMatchObject({ role: "det", name: "det.onnx", size: 1841590 });
   });
 
   test("download-models fills the cache and exits 0 (the cache is warm, so no download)", async () => {

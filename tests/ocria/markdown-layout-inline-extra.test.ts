@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// Extra tests for liteparse markdown_layout/inline.rs (crates-v2.21.2): branches the Rust
+// Extra tests for liteparse markdown_layout/inline.rs (crates-v2.23.3): branches the Rust
 // #[cfg(test)] tests do not reach. Expected values follow the Rust source.
 
 import { describe, expect, test } from "bun:test";

@@ -1,7 +1,7 @@
 # Porting rules
 
 `src/ocria/` is a line-by-line port of LiteParse `crates/liteparse/src` at tag
-`crates-v2.21.2`. These rules keep the port exact, and they keep each later
+`crates-v2.23.3`. These rules keep the port exact, and they keep each later
 upstream sync to a diff of the Rust.
 
 ## Layout
@@ -10,7 +10,7 @@ upstream sync to a diff of the Rust.
   `ocr_merge.rs` becomes `src/ocria/ocr-merge/`, and `markdown_layout/tables.rs`
   becomes `src/ocria/markdown-layout/tables/`.
 - Each file has a third header line that names its source, for example
-  `// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0).`
+  `// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0).`
 - A file holds at most 300 lines of code (oxlint `max-lines`). Split a large
   Rust file into files named for their function groups.
 - Name functions and types after the Rust ones in camelCase

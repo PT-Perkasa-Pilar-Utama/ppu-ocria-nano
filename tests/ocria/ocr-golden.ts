@@ -26,6 +26,8 @@ import type { OcrResult } from "../../src/ocria/ocr/types.js";
  * (QDQ), and ONNX Runtime's int8 kernels on x86-64 round differently, which
  * changes some characters on Linux CI (run 45590617365: 24 tests, e.g.
  * "morning" read as "moning"). LiteParse on that host reads the same way.
+ * Since v1.5.0, x86-64 without VNNI loads rec_latin.u8.onnx, which LlamaIndex
+ * says reads the same as on other CPUs; no x86-64 run has checked that here.
  * Detection, line crops, routing decisions and every stage fed a recorded
  * input stay exact on every host; the CI parity job runs the rest on macOS
  * arm64. OCRIA_EXACT_OCR=1 or 0 overrides the platform check.

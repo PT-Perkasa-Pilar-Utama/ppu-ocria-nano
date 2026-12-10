@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // resegment_by_model_blocks (src/ocria/resegment) on upstream's recorded page, plus the
-// #[cfg(test)] tests of liteparse crates/liteparse/src/resegment.rs (crates-v2.21.2).
+// #[cfg(test)] tests of liteparse crates/liteparse/src/resegment.rs (crates-v2.23.3).
 
 import { describe, expect, test } from "bun:test";
 

@@ -45,7 +45,7 @@ function loaderOver(
 describe("mirror URL scheme", () => {
   test("every file sits under snowfluke/ppu-ocria-nano-models, in the folder of the release", () => {
     expect(MODEL_MIRROR_BASE_URL).toBe(
-      "https://huggingface.co/snowfluke/ppu-ocria-nano-models/resolve/main/v1.0.0"
+      "https://huggingface.co/snowfluke/ppu-ocria-nano-models/resolve/main/v1.5.0"
     );
     // SAFETY: Object.keys of a Record<ModelFile, _> lists exactly its ModelFile keys.
     for (const role of Object.keys(MODEL_FILES) as ModelFile[]) {

@@ -109,5 +109,5 @@ and post back plain fields (`markdown`, `blocks`), not the whole `Page`.
 3. `new OcriaNanoService({ layout: false })`: does the table or heading come
    back right without LayoutNet? Then LayoutNet's class or table decision
    changed it.
-4. Compare with `lit parse` from LiteParse 2.21.2: this package's stages give
+4. Compare with `lit parse` from LiteParse 2.23.3: this package's stages give
    the same values, so a difference there is worth an issue.

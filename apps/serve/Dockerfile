@@ -2,7 +2,7 @@
 # CPU image for ppu-ocria-nano-serve. Build from the REPO ROOT:
 #   docker build -f apps/serve/Dockerfile -t ppu-ocria-nano-serve .
 #
-# Licenses: the code in this image is Apache-2.0. The OCRia-nano-1 weights,
+# Licenses: the code in this image is Apache-2.0. The OCRia-nano weights,
 # charsets and metadata it downloads at build time are LlamaIndex's, under the
 # OCRia-nano-1 license (modified AI Pubs Open RAIL-M), not Apache-2.0. That
 # license counts a hosted service as distribution: pass its use restrictions
@@ -34,7 +34,7 @@ WORKDIR /app
 # OCI metadata - without these the ghcr package inherits the base image's
 # (Bun's) description.
 LABEL org.opencontainers.image.title="ppu-ocria-nano-serve" \
-      org.opencontainers.image.description="Production-grade REST API serving ppu-ocria-nano (OCRia-nano-1) - Hono + Bun." \
+      org.opencontainers.image.description="Production-grade REST API serving ppu-ocria-nano (OCRia-nano) - Hono + Bun." \
       org.opencontainers.image.source="https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano" \
       org.opencontainers.image.licenses="Apache-2.0 AND LicenseRef-OCRia-nano-1"
 
@@ -51,7 +51,7 @@ COPY package.json tsconfig.json ./
 COPY apps/serve/src ./apps/serve/src
 COPY apps/serve/package.json apps/serve/tsconfig.json ./apps/serve/
 
-# Run as the unprivileged `bun` user and pre-bake the 13 OCRia-nano-1 files into
+# Run as the unprivileged `bun` user and pre-bake the OCRia-nano files into
 # its cache so the container has zero cold-start downloads. downloadModels reads
 # the pinned release (src/model-catalogue.ts) and fails the build when a file's
 # size or SHA-256 differs from its pin.

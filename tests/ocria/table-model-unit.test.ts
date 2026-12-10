@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // The #[cfg(test)] tests of liteparse crates/liteparse/src/table_model/{decode,mod}.rs
-// (crates-v2.21.2), ported, and behavior tests of the pure functions the goldens do not reach.
+// (crates-v2.23.3), ported, and behavior tests of the pure functions the goldens do not reach.
 
 import { describe, expect, test } from "bun:test";
 

@@ -1,14 +1,14 @@
 ---
 name: skill-ppu-ocria-nano
-description: Use this skill whenever the user writes TypeScript/JavaScript code that imports `ppu-ocria-nano`, `ppu-ocria-nano/web`, `ppu-ocria-nano/mobile` or `ppu-ocria-nano/pdf`, or asks about running LlamaIndex's OCRia-nano-1 models (or LiteParse's ocria-nano OCR) in a JavaScript runtime - image or PDF to markdown, text-line detection, line recognition, LayoutNet tables and layout blocks, LiteParse's JSON output, ONNX Runtime OCR in Node, Bun, Deno, browsers or React Native. Trigger even when the user says "OCRia in Node" or "LiteParse OCR in the browser" without naming the package, as long as the codebase imports it. This skill covers the entry points, the service lifecycle (`new` -> `initialize` -> `convert` -> `destroy`), the Page result, the OCR stage (`detect`, `recognize`), LiteParse's later stages as exported functions, PDF input, batches, the model files, cache and license, the CLI, and the `apps/serve` REST server.
+description: Use this skill whenever the user writes TypeScript/JavaScript code that imports `ppu-ocria-nano`, `ppu-ocria-nano/web`, `ppu-ocria-nano/mobile` or `ppu-ocria-nano/pdf`, or asks about running LlamaIndex's OCRia-nano models (or LiteParse's ocria-nano OCR) in a JavaScript runtime - image or PDF to markdown, text-line detection, line recognition, LayoutNet tables and layout blocks, LiteParse's JSON output, ONNX Runtime OCR in Node, Bun, Deno, browsers or React Native. Trigger even when the user says "OCRia in Node" or "LiteParse OCR in the browser" without naming the package, as long as the codebase imports it. This skill covers the entry points, the service lifecycle (`new` -> `initialize` -> `convert` -> `destroy`), the Page result, the OCR stage (`detect`, `recognize`), LiteParse's later stages as exported functions, PDF input, batches, the model files, cache and license, the CLI, and the `apps/serve` REST server.
 ---
 
 # Writing code with `ppu-ocria-nano`
 
-`ppu-ocria-nano` runs LlamaIndex's OCRia-nano-1 models through a TypeScript
+`ppu-ocria-nano` runs LlamaIndex's OCRia-nano models through a TypeScript
 port of LiteParse's pipeline, on ONNX Runtime. It turns an image or a PDF into
 markdown, plain text, text items with boxes and layout blocks, and its output
-matches LiteParse 2.21.2 stage by stage.
+matches LiteParse 2.23.3 stage by stage.
 
 Read [references/configuration.md](references/configuration.md) for every
 option. Read [references/recipes.md](references/recipes.md) for task-shaped
@@ -112,7 +112,7 @@ tensors.
   detector, router and Latin recognizer (1.5 MB) and LayoutNet (17 MB) load in
   `initialize()`; the CJK, RTL and world recognizers load on the first line
   that needs one.
-- Downloads come from `llamaindex/OCRia-nano-1` at the v1.0.0 commit, checked
+- Downloads come from `llamaindex/OCRia-nano` at the v1.5.0 commit, checked
   against size and SHA-256 pins, with `snowfluke/ppu-ocria-nano-models` as
   the fallback. Node and Bun cache them in `~/.cache/ppu-ocria-nano`.
 - `OcriaNanoService.downloadModels()` or `ppu-ocria-nano download-models`

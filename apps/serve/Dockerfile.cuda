@@ -3,7 +3,7 @@
 # the host and `docker run --gpus all`. Build from the REPO ROOT:
 #   docker build -f apps/serve/Dockerfile.cuda -t ppu-ocria-nano-serve:cuda .
 #
-# Licenses: the code in this image is Apache-2.0. The OCRia-nano-1 weights,
+# Licenses: the code in this image is Apache-2.0. The OCRia-nano weights,
 # charsets and metadata it downloads at build time are LlamaIndex's, under the
 # OCRia-nano-1 license (modified AI Pubs Open RAIL-M), not Apache-2.0. That
 # license counts a hosted service as distribution: pass its use restrictions
@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=oven/bun:1.4.2-slim@sha256:cb3bbbb08e13a4a2ff400f24c7a2a1d5efa83f6ef8544d52d95a519631e2fc61 /usr/local/bin/bun /usr/local/bin/bun
 
 LABEL org.opencontainers.image.title="ppu-ocria-nano-serve" \
-      org.opencontainers.image.description="Production-grade REST API serving ppu-ocria-nano (OCRia-nano-1) - Hono + Bun, CUDA." \
+      org.opencontainers.image.description="Production-grade REST API serving ppu-ocria-nano (OCRia-nano) - Hono + Bun, CUDA." \
       org.opencontainers.image.source="https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano" \
       org.opencontainers.image.licenses="Apache-2.0 AND LicenseRef-OCRia-nano-1"
 
@@ -46,7 +46,7 @@ COPY tsconfig.json ./
 COPY apps/serve/src ./apps/serve/src
 COPY apps/serve/tsconfig.json ./apps/serve/
 
-# Pre-bake the 13 OCRia-nano-1 files; the build fails on a size or SHA-256
+# Pre-bake the OCRia-nano files; the build fails on a size or SHA-256
 # that differs from the pin in src/model-catalogue.ts.
 RUN bun -e "import { OcriaNanoService } from '/app/src/index.ts'; await OcriaNanoService.downloadModels();"
 

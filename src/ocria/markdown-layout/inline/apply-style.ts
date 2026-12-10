@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/inline.rs (crates-v2.21.2, Apache-2.0): span wrapping.
+// Port of liteparse crates/liteparse/src/markdown_layout/inline.rs (crates-v2.23.3, Apache-2.0): span wrapping.
 
 import { escapeInline } from "./escape.js";
 import type { SpanStyle } from "./style.js";

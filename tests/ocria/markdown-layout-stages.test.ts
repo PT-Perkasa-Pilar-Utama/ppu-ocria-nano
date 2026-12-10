@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Port of the `#[cfg(test)]` tests of liteparse crates/liteparse/src/stages.rs
-// (crates-v2.21.2) that exercise `document_signals`, `extract_blocks` and
+// (crates-v2.23.3) that exercise `document_signals`, `extract_blocks` and
 // `dedupe_rules`.
 
 import { describe, expect, test } from "bun:test";

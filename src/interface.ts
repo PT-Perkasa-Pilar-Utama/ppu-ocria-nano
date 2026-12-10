@@ -7,7 +7,7 @@ import type { ModelFile } from "./model-catalogue.js";
 
 /**
  * Where to read each model file from: a URL, a file path (Node), or the bytes.
- * Files left out come from the pinned OCRia-nano-1 release, checked
+ * Files left out come from the pinned OCRia-nano release, checked
  * against their SHA-256; files given here are used as they are.
  */
 export type ModelSources = Partial<Record<ModelFile, string | ArrayBuffer>>;
@@ -30,7 +30,7 @@ export type SessionOptions = InferenceSession.SessionOptions & {
 
 /** Options of an OcriaNanoService. */
 export type OcriaNanoOptions = {
-  /** Per-file model sources. Default: LlamaIndex's repository at the pinned v1.0.0 commit. */
+  /** Per-file model sources. Default: LlamaIndex's repository at the pinned v1.5.0 commit. */
   models?: ModelSources;
   /**
    * Run LayoutNet (tablenet.onnx, 17 MB) for tables, headings and layout

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/types.rs (crates-v2.21.2, Apache-2.0): TextItem.
+// Port of liteparse crates/liteparse/src/types.rs (crates-v2.23.3, Apache-2.0): TextItem.
 
 /** One word's box within a TextItem, in the parent item's viewport space. */
 export type WordBox = { text: string; x: number; y: number; width: number; height: number };

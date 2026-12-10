@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+OCRia-nano v1.5.0 through a TypeScript port of LiteParse crates-v2.23.3.
+Output changes for most pages, because the models and LiteParse changed.
+
+### Changed
+
+- The model files are OCRia-nano v1.5.0 from `llamaindex/OCRia-nano`
+  (LlamaIndex renamed the repository), pinned to commit `9e074d1`, as
+  LiteParse crates-v2.23.3 pins them. The recognizers read 48-pixel lines,
+  and every recognizer now has a `.meta.json`. The license is unchanged.
+- LayoutNet takes the page image and line boxes, and a table grid head
+  (`tablenet_axial.bin`, run in JavaScript) refines unruled tables.
+- On x86-64 without VNNI, Node loads `rec_latin.u8.onnx`, as LiteParse does.
+- PDF input runs on pdfium `chromium/8193`.
+- The port follows LiteParse crates-v2.23.3: a second detection pass for
+  small print, quarter-turn checks and retries for sideways lines, word
+  boxes, auto-upright for wholly rotated PDF pages, repair of text layers in
+  the wrong code page, letter-spacing and underline/strikeout handling,
+  U+FFFD for unmapped composite-font glyphs, table structure fixes, wrapped
+  bookmark headings, soft hyphens in blocks, and plain lines instead of
+  ` ```text ` fences for pages without layout.
+- The PDF playground preview renders each page with pdfium.
+
+### Added
+
+- `outline` in the JSON result (the PDF's bookmarks).
+- The LayoutNet stages as exported functions: `markOcrLayoutInputs`,
+  `projectWithSignals` and `runLayoutModel`.
+- `auto_upright_turns` on pages.
+
 ## [0.1.0] - 2026-11-25
 
 First release: OCRia-nano-1 v1.0.0 through a TypeScript port of LiteParse

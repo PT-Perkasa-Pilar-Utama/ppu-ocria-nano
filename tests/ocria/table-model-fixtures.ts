@@ -120,8 +120,11 @@ export function tableCase(name: string): TableCase {
   };
 }
 
+/** The goldens of pages that ran the model (a page with no text lines records no table stages). */
 export function tableCases(): TableCase[] {
-  return parseGoldenNames().map(tableCase);
+  return parseGoldenNames()
+    .filter((name) => loadParseGolden(name).stages.has("table.raster"))
+    .map(tableCase);
 }
 
 /** The recorded PageModel (`table.model`) typed. */

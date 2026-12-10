@@ -89,7 +89,7 @@ function diffs(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
 
 /**
  * `got` with each class probability replaced by the recorded one when the two are within `tol`
- * (relative): the probabilities come from `exp`, which Rust takes from the platform's libm
+ * (relative; the block order preferences likewise): the probabilities come from `exp`, which Rust takes from the platform's libm
  * (Apple's `expf` here, which is not correctly rounded; JavaScript's `Math.exp` rounds once).
  */
 function withRecordedProbs(got: PageModel, want: PageModel, tol: number): PageModel {
@@ -102,6 +102,13 @@ function withRecordedProbs(got: PageModel, want: PageModel, tol: number): PageMo
         (p, k) => Math.abs(p - w[k]) <= tol * Math.max(Math.abs(w[k]), 1e-30)
       );
       return close ? { ...c, probs: w } : c;
+    }),
+    // the reading-order preferences are means of order logits: they carry ONNX Runtime's drift
+    blocks: got.blocks.map((b, i) => {
+      const w = want.blocks[i]?.prec;
+      if (w === undefined || w.length !== b.prec.length) return b;
+      const close = b.prec.every((p, k) => Math.abs(p - w[k]) <= tol * Math.max(Math.abs(w[k]), 1));
+      return close ? { ...b, prec: w } : b;
     }),
   };
 }
@@ -191,7 +198,7 @@ describe.each(cases)("$name", (c) => {
     );
     expect([l.n, l.n_cls, l.n_pair]).toEqual([c.logits.n, c.logits.n_cls, c.logits.n_pair]);
     let max = 0;
-    for (const k of ["node", "pair", "cls"] as const) {
+    for (const k of ["node", "pair", "cls", "order", "x"] as const) {
       expect(l[k].length).toBe(c.logits[k].length);
       for (let i = 0; i < l[k].length; i++) max = Math.max(max, Math.abs(l[k][i] - c.logits[k][i]));
     }

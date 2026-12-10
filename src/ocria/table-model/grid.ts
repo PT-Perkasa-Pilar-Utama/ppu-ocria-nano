@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/mod.rs `impl Grid` (crates-v2.21.2, Apache-2.0): reading a decoded grid.
+// Port of liteparse crates/liteparse/src/table_model/mod.rs `impl Grid` (crates-v2.23.3, Apache-2.0): reading a decoded grid.
 
 import { chars, f32, isLowercase, trim, trimEnd, trimStart } from "../rust.js";
 import { splitWhitespace, trimEndChars, utf8Len, isAsciiDigit } from "../rust-extra.js";

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.21.2, Apache-2.0): linkage and reading order.
+// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.23.3, Apache-2.0): linkage and reading order.
 
+import { totalCmp } from "../rust.js";
 import type { Box4 } from "./units.js";
 
 /** `median` of decode.rs: NaN for an empty list; sorts `v` in place. */
@@ -171,4 +172,32 @@ export function readingOrder(boxes: readonly Box4[]): number[] {
     out.push(...ks);
   }
   return out;
+}
+
+/**
+ * The pieces of one table cell in reading order: lines top to bottom, pieces left to right
+ * within a line. A piece is on the line of that line's topmost piece when the two overlap
+ * vertically by over 30% of the shorter one. (Grouped into lines before ordering: "same line,
+ * then x, else y" as a comparator is not a total order, and the sort panics on it.)
+ */
+export function cellOrder(boxes: readonly Box4[]): number[] {
+  const order = boxes.map((_, i) => i);
+  order.sort((a, b) => totalCmp(boxes[a][1], boxes[b][1]));
+  const line: number[] = order.map(() => 0);
+  let lead = 0;
+  let cur = 0;
+  for (let j = 1; j < order.length; j++) {
+    const pa = boxes[order[lead]];
+    const pb = boxes[order[j]];
+    const same =
+      Math.max(pa[1], pb[1]) <
+      Math.min(pa[3], pb[3]) - 0.3 * Math.min(pa[3] - pa[1], pb[3] - pb[1]);
+    if (!same) {
+      lead = j;
+      cur += 1;
+    }
+    line[order[j]] = cur;
+  }
+  order.sort((a, b) => line[a] - line[b] || totalCmp(boxes[a][0], boxes[b][0]));
+  return order;
 }

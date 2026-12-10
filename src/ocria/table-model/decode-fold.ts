@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.21.2, Apache-2.0): folding wrapped rows.
+// Port of liteparse crates/liteparse/src/table_model/decode.rs (crates-v2.23.3, Apache-2.0): folding wrapped rows.
 
 import { charCount, chars, isLowercase, trim, trimStart } from "../rust.js";
 import { splitWhitespace, trimEndChars, trimStartChars, isAsciiDigit } from "../rust-extra.js";
@@ -58,7 +58,7 @@ function foldInto(cells: GridCell[], k: number, j: number): void {
  * Drop row `r` after its text moved up: its (empty) cells go, spans through it shrink, rows
  * below move up. The caller lowers its row count.
  */
-function removeRow(cells: GridCell[], head: number[], r: number): void {
+export function removeRow(cells: GridCell[], head: number[], r: number): void {
   for (let i = cells.length - 1; i >= 0; i--) {
     if (cells[i].r0 === r && cells[i].r1 === r) cells.splice(i, 1);
   }

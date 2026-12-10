@@ -10,11 +10,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="Free interactive demo of ppu-ocria-nano: convert images and PDFs to markdown with LlamaIndex's OCRia-nano-1 models, with line boxes and layout blocks, entirely in your browser. No server, no upload."
+      content="Free interactive demo of ppu-ocria-nano: convert images and PDFs to markdown with LlamaIndex's OCRia-nano models, with line boxes and layout blocks, entirely in your browser. No server, no upload."
     />
     <meta
       name="keywords"
-      content="ppu-ocria-nano, OCRia-nano-1, LlamaIndex, LiteParse, OCR, PDF to markdown, image to markdown, layout detection, table extraction, browser OCR, ONNX Runtime Web, JavaScript OCR, TypeScript OCR, client-side OCR, document OCR"
+      content="ppu-ocria-nano, OCRia-nano, LlamaIndex, LiteParse, OCR, PDF to markdown, image to markdown, layout detection, table extraction, browser OCR, ONNX Runtime Web, JavaScript OCR, TypeScript OCR, client-side OCR, document OCR"
     />
     <meta name="author" content="PT Perkasa Pilar Utama" />
     <meta name="robots" content="index, follow" />
@@ -24,7 +24,7 @@
     <meta property="og:type" content="website" />
     <meta
       property="og:title"
-      content="ppu-ocria-nano - OCRia-nano-1 in the Browser (Interactive Demo)"
+      content="ppu-ocria-nano - OCRia-nano in the Browser (Interactive Demo)"
     />
     <meta
       property="og:description"
@@ -35,13 +35,13 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="ppu-ocria-nano - OCRia-nano-1 in the Browser" />
+    <meta name="twitter:title" content="ppu-ocria-nano - OCRia-nano in the Browser" />
     <meta
       name="twitter:description"
       content="Images and PDFs to markdown, line boxes and layout blocks, in your browser. No server."
     />
 
-    <title>ppu-ocria-nano - OCRia-nano-1 in the Browser - Interactive Demo</title>
+    <title>ppu-ocria-nano - OCRia-nano in the Browser - Interactive Demo</title>
 
     <!-- Structured data -->
     <script type="application/ld+json">
@@ -51,7 +51,7 @@
         "name": "ppu-ocria-nano",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web",
-        "description": "OCRia-nano-1 for JavaScript: converts images and PDFs to markdown with line boxes, tables and layout blocks, running in the browser via onnxruntime-web. Code is Apache-2.0; the model weights are LlamaIndex's, under the OCRia-nano-1 license.",
+        "description": "OCRia-nano for JavaScript: converts images and PDFs to markdown with line boxes, tables and layout blocks, running in the browser via onnxruntime-web. Code is Apache-2.0; the model weights are LlamaIndex's, under the OCRia-nano-1 license.",
         "url": "https://ocria-nano.awala.my.id/",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
@@ -1878,7 +1878,7 @@
       >
       and the
       <a
-        href="https://huggingface.co/llamaindex/OCRia-nano-1"
+        href="https://huggingface.co/llamaindex/OCRia-nano"
         target="_blank"
         rel="noopener noreferrer"
         >model card</a
@@ -1950,7 +1950,7 @@
               <div class="config-body">
                 <label class="checkbox-label" for="cfg-layout">
                   <input type="checkbox" id="cfg-layout" class="input-checkbox" checked />
-                  Find tables, headings and blocks with LayoutNet (17 MB more)
+                  Find tables, headings and blocks with LayoutNet (27 MB more)
                 </label>
                 <label class="checkbox-label" for="cfg-keep-headers-footers">
                   <input type="checkbox" id="cfg-keep-headers-footers" class="input-checkbox" />
@@ -1983,10 +1983,10 @@
                 <p class="config-note">
                   The weights are
                   <a
-                    href="https://huggingface.co/llamaindex/OCRia-nano-1"
+                    href="https://huggingface.co/llamaindex/OCRia-nano"
                     target="_blank"
                     rel="noopener noreferrer"
-                    >llamaindex/OCRia-nano-1</a
+                    >llamaindex/OCRia-nano</a
                   >. Loading them means you accept their license.
                 </p>
               </div>
@@ -2364,7 +2364,7 @@
       <div class="boot-bar" id="boot-bar"><div class="boot-bar-fill" id="boot-bar-fill"></div></div>
       <div class="boot-stage" id="boot-stage">Preparing...</div>
       <div class="boot-license">
-        This downloads LlamaIndex's OCRia-nano-1 weights (about 31 MB), which have their own
+        This downloads LlamaIndex's OCRia-nano weights (about 55 MB), which have their own
         license: a modified OpenRAIL-M with use restrictions. See the
         <a
           href="https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano/blob/main/LICENSE-STATUS.md"
@@ -2374,7 +2374,7 @@
         >
         and the
         <a
-          href="https://huggingface.co/llamaindex/OCRia-nano-1"
+          href="https://huggingface.co/llamaindex/OCRia-nano"
           target="_blank"
           rel="noopener noreferrer"
           >model card</a
@@ -3347,9 +3347,12 @@
         let models;
         try {
           // Every file the service can load, so the script recognizers that load
-          // on first use come from this browser's cache, not mid-convert.
+          // on first use come from this browser's cache, not mid-convert. A browser
+          // cannot read the CPU's features, so it never loads the uint8 Latin copy.
           const roles = Object.keys(MODEL_FILES).filter(
-            (role) => role !== "layout" || options.layout !== false
+            (role) =>
+              role !== "recLatinU8" &&
+              ((role !== "layout" && role !== "layoutAxial") || options.layout !== false)
           );
           let received = 0;
           let totalKnown = 0;

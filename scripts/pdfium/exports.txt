@@ -184,3 +184,4 @@ FPDF_AddInstalledFont
 FPDF_SetSystemFontInfo
 FPDFPage_Flatten
 FPDFAnnot_SetFlags
+FPDF_VIEWERREF_GetName

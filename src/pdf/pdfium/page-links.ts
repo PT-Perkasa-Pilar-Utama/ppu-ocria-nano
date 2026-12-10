@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/page.rs (crates-v2.21.2, Apache-2.0): `Page::links`.
+// Port of liteparse crates/pdfium/src/page.rs (crates-v2.23.3, Apache-2.0): `Page::links`.
 
 import type { Page } from "./page.js";
 import type { RectF } from "./types.js";

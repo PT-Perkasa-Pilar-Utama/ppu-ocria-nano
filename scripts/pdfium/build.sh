@@ -3,15 +3,15 @@
 # plus a wasm binary: .pdfium-build/pdfium.mjs and .pdfium-build/pdfium.wasm.
 #
 # Pinned inputs (change them together, and re-run tests/ocria/pdf-*.test.ts):
-#   archive  pdfium-emscripten-wasm.tgz of release chromium/8172 (pdfium 160.0.8172.0)
+#   archive  pdfium-emscripten-wasm.tgz of release chromium/8193 (pdfium 160.0.8193.0)
 #   emsdk    3.1.72, the version that release was built with
 # Env: PDFIUM_CACHE (download and emsdk cache, default ~/.cache/ppu-ocria-nano-pdfium: outside the model cache, which `clear-cache` deletes and CI caches separately),
 #      EMSDK_DIR (an existing emsdk checkout, default $PDFIUM_CACHE/emsdk).
 set -euo pipefail
 
-RELEASE="chromium/8172"
+RELEASE="chromium/8193"
 ARCHIVE="pdfium-emscripten-wasm.tgz"
-SHA256="10ed1da77f367493f307770552fed25e296ba64e603a4f2ba5cae7ec38ac9668"
+SHA256="5eca64a650519cdc73201ac331095c633ebe1e4079ce9d8d2a586265768edb1f"
 EMSDK_VERSION="3.1.72"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +19,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 CACHE="${PDFIUM_CACHE:-$HOME/.cache/ppu-ocria-nano-pdfium}"
 EMSDK_DIR="${EMSDK_DIR:-$CACHE/emsdk}"
 OUT="$ROOT/.pdfium-build"
-SRC="$CACHE/chromium-8172"
+SRC="$CACHE/chromium-8193"
 
 mkdir -p "$CACHE" "$OUT"
 

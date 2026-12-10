@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // Group glyphs into lines: full-size glyphs set the line baselines, smaller ones (scripts) attach
 // to the nearest line whose band they fall in.
@@ -63,6 +63,41 @@ function placeExtensions(all: G[], live: readonly number[], bases: Base[]): void
   }
 }
 
+/**
+ * Re-attach tiny orphan script baselines (e.g. a 7-8pt `^n` or `^T` whose size happened to clear
+ * `0.85 * body` on a page with smaller abstract/footnote text) onto the nearest parent baseline
+ * that spans its x-range. Returns the rows that still hold glyphs.
+ */
+function reattachOrphanScripts(all: readonly G[], bases: Base[]): Base[] {
+  const mergedInto: (number | null)[] = bases.map(() => null);
+  for (const [i, orphan] of bases.entries()) {
+    if (orphan.gs.length > 4) continue;
+    const maxSz = foldMax(orphan.gs.map((g) => all[g].size));
+    let sum = 0;
+    for (const g of orphan.gs) sum = f32(sum + gCx(all[g]));
+    const xc = f32(sum / orphan.gs.length);
+    const by = orphan.y;
+    let best: number | null = null;
+    for (const [k, b] of bases.entries()) {
+      if (k === i || b.gs.length <= orphan.gs.length || maxSz >= f32(f32(0.9) * b.size)) continue;
+      if (b.ext === null) continue;
+      const [e0, e1] = b.ext;
+      const d = f32(by - b.y);
+      if (f32(f32(-0.7) * b.size) < d && d < f32(f32(0.85) * b.size) && e0 <= xc && xc <= e1) {
+        if (best === null || Math.abs(f32(by - b.y)) < Math.abs(f32(by - bases[best].y))) best = k;
+      }
+    }
+    mergedInto[i] = best;
+  }
+  for (const [i, target] of mergedInto.entries()) {
+    if (target === null) continue;
+    const moved = bases[i].gs;
+    bases[i].gs = [];
+    bases[target].gs.push(...moved);
+  }
+  return bases.filter((b) => b.gs.length > 0);
+}
+
 /** Attach each script glyph to the nearest baseline among the rows whose x-extent holds it. */
 function placeScripts(
   all: readonly G[],
@@ -79,7 +114,7 @@ function placeScripts(
       if (b.ext === null) continue;
       const [e0, e1] = b.ext;
       const d = f32(gb - b.y);
-      if (!(f32(f32(-0.6) * b.size) < d && d < f32(f32(0.8) * b.size) && e0 <= xc && xc <= e1)) {
+      if (!(f32(f32(-0.7) * b.size) < d && d < f32(f32(0.85) * b.size) && e0 <= xc && xc <= e1)) {
         continue;
       }
       if (best === null || Math.abs(f32(gb - b.y)) < Math.abs(f32(gb - bases[best].y))) best = k;
@@ -127,7 +162,10 @@ export function lines(all: G[], live: readonly number[]): number[][] {
     b.ext = [f32(x0 - b.size), f32(x1 + f32(f32(1.5) * b.size))];
   }
   placeExtensions(all, live, bases);
-  const kept = bases.filter((b) => b.gs.length > 0);
+  const kept = reattachOrphanScripts(
+    all,
+    bases.filter((b) => b.gs.length > 0)
+  );
   placeScripts(all, live, kept, body);
   const split = splitRows(all, kept);
   split.sort((a, b) => totalCmp(b[0], a[0]) || totalCmp(all[a[1][0]].x0, all[b[1][0]].x0));

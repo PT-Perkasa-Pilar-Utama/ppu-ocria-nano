@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/page.rs (crates-v2.21.2, Apache-2.0): geometry, text page and render.
+// Port of liteparse crates/pdfium/src/page.rs (crates-v2.23.3, Apache-2.0): geometry, text page and render.
 
 import { f32 } from "../../ocria/rust.js";
 import { asI32, roundAway } from "../util.js";
@@ -57,6 +57,24 @@ export class Page {
     /** `/UserUnit` multiplier (1.0 for normal pages): pdfium reports raw MediaBox units. */
     readonly userUnit: number
   ) {}
+
+  /**
+   * `Page::viewer_direction_is_r2l`: whether the viewer preferences set `/Direction /R2L`. pdfium then
+   * returns the pieces of a left-to-right line that needs bidi reordering in right-to-left order,
+   * so text extraction has to put them back.
+   */
+  viewerDirectionIsR2l(): boolean {
+    const { m, heap } = this.lib;
+    // Rust's `ffi_fn!` yields None on a build without the function: a pdfium.wasm linked before
+    // chromium/8193 did not export it, and then no page is right-to-left.
+    if (typeof m._FPDF_VIEWERREF_GetName !== "function") return false;
+    return heap.scoped((s) => {
+      const buf = s.alloc(8);
+      const len = m._FPDF_VIEWERREF_GetName(this.docHandle, s.cstr("Direction"), buf, 8);
+      // `len` counts the trailing NUL; a value longer than the buffer is not "R2L".
+      return len === 4 && heap.bytes(buf, 3).every((b, i) => b === "R2L".charCodeAt(i));
+    });
+  }
 
   /** Page width in raw MediaBox units; `viewportSize` applies `/UserUnit`. */
   width(): number {

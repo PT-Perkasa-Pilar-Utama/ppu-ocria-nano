@@ -207,7 +207,7 @@ await service.initialize();
 const pages = await convertPdf(service, pdfBytes, { maxPages: 20 });
 ```
 
-PDF input runs on LiteParse's own patched pdfium (release `chromium/8172` of `run-llama/pdfium-binaries`), which this repository links into WebAssembly (`scripts/pdfium/build.sh`, 4 MB). LiteParse's text extraction calls pdfium functions that stock pdfium builds lack, so only that build reads a PDF's text layer as LiteParse does. Pages without a usable text layer are rendered at `dpi` (default 250) and OCR'd.
+PDF input runs on LiteParse's own patched pdfium (release `chromium/8193` of `run-llama/pdfium-binaries`), which this repository links into WebAssembly (`scripts/pdfium/build.sh`, 4 MB). LiteParse's text extraction calls pdfium functions that stock pdfium builds lack, so only that build reads a PDF's text layer as LiteParse does. Pages without a usable text layer are rendered at `dpi` (default 250) and OCR'd.
 
 | Option               | Default                                             | Effect                                                  |
 | -------------------- | --------------------------------------------------- | ------------------------------------------------------- |

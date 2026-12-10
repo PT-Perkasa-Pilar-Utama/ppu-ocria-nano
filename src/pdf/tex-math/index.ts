@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // LaTeX from the glyphs of TeX-generated PDF pages, without a model.
 //
@@ -16,6 +16,7 @@ export * from "./accents.js";
 export * from "./build.js";
 export * from "./encodings.js";
 export * from "./encodings-oms.js";
+export * from "./encodings-mathabx.js";
 export * from "./encodings-omx.js";
 export * from "./fonts.js";
 export * from "./glyphs.js";
@@ -24,7 +25,10 @@ export * from "./lines.js";
 export * from "./page.js";
 export * from "./rule.js";
 export * from "./spans.js";
+export * from "./spans-grow.js";
+export * from "./structures-bigops.js";
 export * from "./structures.js";
 export * from "./structures-parts.js";
 export * from "./tables.js";
 export * from "./types.js";
+export * from "./unicode-math.js";

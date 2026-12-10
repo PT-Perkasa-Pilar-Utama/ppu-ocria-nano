@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/bitmap.rs (crates-v2.21.2, Apache-2.0): the parts the render paths use.
+// Port of liteparse crates/pdfium/src/bitmap.rs (crates-v2.23.3, Apache-2.0): the parts the render paths use.
 
 import { PdfiumError } from "./error.js";
 import type { Library } from "./library.js";

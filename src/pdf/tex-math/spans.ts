@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // Math spans in one line: runs of math glyphs, extended over text-font digits, punctuation and
 // operator names that sit between or next to math glyphs.
@@ -8,7 +8,8 @@
 import { f32 } from "../../ocria/rust.js";
 import { accentOf } from "./accents.js";
 import { isAlpha, maxSize } from "./helpers.js";
-import { TEXT_MATH_OK, isOperator } from "./tables.js";
+import { isOperator } from "./tables.js";
+import { growOverText } from "./spans-grow.js";
 import { gCx } from "./types.js";
 import type { G } from "./types.js";
 
@@ -17,15 +18,12 @@ const MARKER_SYMBOLS = "∗*†‡§¶⋆";
 
 const ASCII_DIGITS = /^[0-9]*$/;
 
+const ASCII_UPPER_WORD = /^[A-Z]+$/;
+
 /** A single code point, or null when `t` is empty or longer. */
 function onlyChar(t: string): string | null {
   const cs = Array.from(t);
   return cs.length === 1 ? cs[0] : null;
-}
-
-export function inTextMathOk(t: string): boolean {
-  const c = onlyChar(t);
-  return c !== null && TEXT_MATH_OK.includes(c);
 }
 
 /**
@@ -132,36 +130,39 @@ function markOperatorNames(all: readonly G[], ln: readonly number[], math: boole
     const tightL = i > 0 && math[i - 1] && f32(g(i).x0 - g(i - 1).x1) < f32(f32(0.2) * em);
     const tightR =
       j < n && f32(g(j).x0 - g(j - 1).x1) < f32(f32(0.12) * em) && (math[j] || g(j).t === "(");
-    // Note: a bold letter against math is a vector (\mathbf{x}); a word set tight against a
-    // bracket or math is a function name (Hom(A, B)).
-    const boldLetter =
-      j - i === 1 && (g(i).fam === "CMBX" || g(i).fam === "CMB") && (tightL || tightR);
-    if ((isOperator(word) && near) || boldLetter || (j - i >= 2 && tightR && near)) {
+    // Note: a bold letter against math (or inside `(...)` right after math, like
+    // `f(\mathbf{x})`) is a vector (`\mathbf{x}`); a word set tight against a bracket or math is a
+    // function name (`Hom(A, B)`), and a short uppercase roman LHS right before `=`
+    // (`TOL = 10^{-6}`) belongs to the equation.
+    const fam = g(i).fam;
+    const isBold =
+      fam === "CMBX" ||
+      fam === "CMB" ||
+      fam.includes("BX") ||
+      fam.endsWith("BOLD") ||
+      fam.endsWith("-B");
+    const boldInParens =
+      j - i === 1 &&
+      isBold &&
+      i >= 2 &&
+      j < n &&
+      g(i - 1).t === "(" &&
+      g(j).t === ")" &&
+      (math[i - 2] || g(i - 2).role !== null) &&
+      f32(g(i - 1).x0 - g(i - 2).x1) < f32(f32(0.35) * em);
+    const boldLetter = (j - i === 1 && isBold && (tightL || tightR)) || boldInParens;
+    const upperLhsEq =
+      j - i >= 2 &&
+      j - i <= 5 &&
+      ASCII_UPPER_WORD.test(word) &&
+      j < n &&
+      g(j).t === "=" &&
+      f32(g(j).x0 - g(j - 1).x1) < f32(f32(0.65) * em) &&
+      ((j + 1 < n && math[j + 1]) || (j + 2 < n && math[j + 2]));
+    if ((isOperator(word) && near) || boldLetter || upperLhsEq || (j - i >= 2 && tightR && near)) {
       for (let m = i; m < j; m++) math[m] = true;
     }
     i = j;
-  }
-}
-
-/** Grow over text-font digits / punctuation adjacent to math, both directions, until stable. */
-function growOverText(all: readonly G[], ln: readonly number[], math: boolean[]): void {
-  const n = ln.length;
-  const g = (k: number): G => all[ln[k]];
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (let k = 0; k < n; k++) {
-      if (math[k] || !inTextMathOk(g(k).t)) continue;
-      const sz = g(k).size;
-      const left = k > 0 && math[k - 1] && f32(g(k).x0 - g(k - 1).x1) < f32(f32(0.6) * sz);
-      const right = k + 1 < n && math[k + 1] && f32(g(k + 1).x0 - g(k).x1) < f32(f32(0.6) * sz);
-      if (left || right) {
-        // Note: a sentence's full stop or comma after math stays text.
-        if (".,;:".includes(g(k).t) && !right) continue;
-        math[k] = true;
-        changed = true;
-      }
-    }
   }
 }
 

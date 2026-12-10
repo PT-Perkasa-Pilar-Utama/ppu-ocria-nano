@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/pdfium/src/library.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/pdfium/src/library.rs (crates-v2.23.3, Apache-2.0).
 
 import { Document } from "./document.js";
 import { pdfiumErrorFromCode } from "./error.js";

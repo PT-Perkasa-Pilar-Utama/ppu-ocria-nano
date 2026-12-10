@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/tex_math/mod.rs (crates-v2.23.3, Apache-2.0).
 
 // Font recognition: which fonts are TeX math fonts, their role, and their glyph-code encoding.
 
@@ -57,17 +57,19 @@ export function fontInfo(f: string): FontInfo {
     return ["Ex", "Omx"];
   }
   if (f === "MSAM") return ["Sy", "Msam"];
+  if (f === "TEX-MATHA") return ["Sy", "Matha"];
+  if (f === "TEX-MATHX") return ["Ex", "Mathx"];
   if (f === "EUFM" || f === "EUFB") return ["Frak", null];
   if (f.startsWith("RSFS") || f.startsWith("STIXMATHSCRIPT")) return ["Scr", null];
-  if (f === "EUSM" || f === "EUSB") return ["Cal", null];
+  if (f === "EUSM" || f === "EUSB" || f.startsWith("STIXMATHCALLIGRAPHY")) return ["Cal", null];
+  if (f.startsWith("BOONDOXDOUBLESTRUCK")) return ["Bb", null];
+  if (isOpentypeMathFam(f)) return ["Mi", null];
   const sy =
     txPx(f, TXPX).some((r) => r === "SYA" || r === "SYC") ||
     [
       "TEX-MATH",
-      "TEX-MATHA",
       "TEX-MATHB",
       "TEX-MATHC",
-      "TEX-MATHX",
       "LASY",
       "WASY",
       "OAMATHSYMBOLS",
@@ -79,6 +81,43 @@ export function fontInfo(f: string): FontInfo {
     (f.startsWith("MATHDESIGN") && f.slice("MATHDESIGN".length).includes("SYMBOL"));
   if (sy) return ["Sy", null];
   return [null, null];
+}
+
+/** `is_bold_fam`: a bold family of a text or math font. */
+export function isBoldFam(fam: string): boolean {
+  return (
+    fam === "CMBX" ||
+    fam === "CMB" ||
+    fam.includes("BX") ||
+    fam.endsWith("BOLD") ||
+    fam.endsWith("-B") ||
+    fam.includes("MEDI")
+  );
+}
+
+/** `is_italic_fam`: an italic or oblique family. */
+export function isItalicFam(fam: string): boolean {
+  return (
+    fam.includes("ITAL") ||
+    fam.endsWith("TI") ||
+    fam.endsWith("SL") ||
+    fam.endsWith("-I") ||
+    fam.includes("OBLIQUE")
+  );
+}
+
+/** `is_opentype_math_fam`: the OpenType math fonts of XeTeX and LuaTeX documents. */
+export function isOpentypeMathFam(f: string): boolean {
+  return (
+    f.endsWith("MODERNMATH") ||
+    f.startsWith("STIXTWOMATH") ||
+    f.startsWith("XITSMATH") ||
+    f.startsWith("ASANAMATH") ||
+    f.startsWith("CAMBRIAMATH") ||
+    f.startsWith("LIBERTINUST1MATH") ||
+    f.startsWith("LIBERTINUSMATH") ||
+    (f.startsWith("TEXGYRE") && f.endsWith("MATH"))
+  );
 }
 
 const TRAILING_DIGITS = /[0-9]+$/;
@@ -103,6 +142,23 @@ export function gEnc(g: G): Enc | null {
  * every other page.
  */
 export function isTexMathFont(fontName: string): boolean {
-  const [role, enc] = fontInfo(family(fontName));
-  return enc !== null || role === "Bb" || role === "Frak" || role === "Cal" || role === "Scr";
+  const fam = family(fontName);
+  const [role, enc] = fontInfo(fam);
+  return (
+    enc !== null ||
+    isOpentypeMathFam(fam) ||
+    role === "Bb" ||
+    role === "Frak" ||
+    role === "Cal" ||
+    role === "Scr"
+  );
+}
+
+/**
+ * Fonts whose PDF ToUnicode CMap is routinely broken (e.g. `mathabx` + `cmap` T1 CMap) and must
+ * always be decoded directly from raw PDF char codes.
+ */
+export function alwaysUseCharCode(fontName: string): boolean {
+  const enc = fontInfo(family(fontName))[1];
+  return enc === "Matha" || enc === "Mathx";
 }

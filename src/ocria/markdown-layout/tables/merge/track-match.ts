@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): column-track derivation and matching across runs.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): column-track derivation and matching across runs.
 
 import { f32, trim } from "../../../rust.js";
 import type { ProjectedLine } from "../../../types/page.js";

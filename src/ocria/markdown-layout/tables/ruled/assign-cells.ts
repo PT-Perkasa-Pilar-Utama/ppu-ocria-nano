@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): assign_cells.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): assign_cells.
 
 import { clamp, f32, totalCmp, trim } from "../../../rust.js";
 import type { ProjectedLine } from "../../../types/page.js";
@@ -14,6 +14,7 @@ import { bucketWordsIntoColumns, findBucket } from "./boundaries.js";
 import { cellGridNew, cellGridPushRepl, cellGridPushText } from "./cell-grid.js";
 import type { CellGrid } from "./cell-grid.js";
 import { shouldStopAtRunningProse } from "./prose-stop.js";
+import { splitSpanAtRules } from "./split-span-at-rules.js";
 
 const GRID_X_SLACK_PT = 6.0;
 /**
@@ -232,7 +233,9 @@ export function assignCells(
 
     const textSpans: Array<[TextItem, number | null]> = [];
     line.spans.forEach((s, i) => {
-      if (trim(s.text) !== "") textSpans.push([s, line.span_item_indices[i] ?? null]);
+      if (trim(s.text) === "") return;
+      const item = line.span_item_indices[i] ?? null;
+      for (const p of splitSpanAtRules(s, xs.slice(1, nCols))) textSpans.push([p, item]);
     });
     textSpans.sort((a, b) => totalCmp(a[0].x, b[0].x));
 

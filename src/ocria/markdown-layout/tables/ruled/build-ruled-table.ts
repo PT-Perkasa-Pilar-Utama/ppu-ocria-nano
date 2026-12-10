@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): build_ruled_table.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): build_ruled_table.
 
 import { f32 } from "../../../rust.js";
 import type { Rect } from "../../../types/geometry.js";
 import type { ProjectedLine } from "../../../types/page.js";
 import type { Cell } from "../../block-types.js";
 import { TABLE_MAX_PAGE_COVERAGE } from "../grid-segments.js";
-import type { HSeg, VSeg } from "../grid-segments.js";
+import type { HSeg, ShadedRect, VSeg } from "../grid-segments.js";
 import type { TableRun } from "../types.js";
 import { assignCells } from "./assign-cells.js";
 import {
@@ -20,6 +20,8 @@ import type { RuledPass } from "./constants.js";
 import { columnBoundaries, rowBoundaries } from "./grid-axes.js";
 import { filterShortVlines, passesDensityGate } from "./grid-filters.js";
 import { flattenHeaderBand, mergeStackedHeader, rowspanMask } from "./header-band.js";
+import { shadedFirstRowEligible } from "./shaded-header.js";
+import { addSoftRowLines } from "./soft-row-lines.js";
 
 /**
  * How much the straddle fraction must fall for the short-vline refinement to
@@ -33,7 +35,9 @@ type Built = [TableRun, number[], number];
 
 export function buildRuledTableFrom(
   hs: readonly HSeg[],
+  softHs: readonly HSeg[],
   vs: readonly VSeg[],
+  shaded: readonly ShadedRect[],
   hIndices: readonly number[],
   vKept: readonly number[],
   lines: readonly ProjectedLine[],
@@ -43,6 +47,7 @@ export function buildRuledTableFrom(
 ): Built | null {
   const xs = columnBoundaries(hs, vs, hIndices, vKept, lines);
   const ys = rowBoundaries(hs, vs, hIndices, vKept, lines, xs, pass);
+  addSoftRowLines(ys, softHs, xs, lines);
 
   // Need >=2 row boundaries (1 row) and >=2 column boundaries (1 col); but a
   // 1x1 grid is just a callout box, so also require >=1 inner divider (i.e.
@@ -80,10 +85,11 @@ export function buildRuledTableFrom(
   // border-strip column drops exactly one; a chart whose vertical grid-lines
   // merged with text data collapses to 1 col and is rejected below, letting
   // the borderless detector handle it.
-  const keptRowHeights = cellGridCollapsePhantomRows(grid, ys);
+  const keptRowBounds = cellGridCollapsePhantomRows(grid, ys);
+  const keptRowHeights = keptRowBounds.map(([y0, y1]) => f32(y1 - y0));
   const collapsedRows = cellGridNRows(grid);
   if (collapsedRows < 2) return null;
-  cellGridCollapsePhantomCols(grid, xs);
+  const keptColBounds = cellGridCollapsePhantomCols(grid, xs);
   const nCols = cellGridNCols(grid);
   if (nCols === 0) return null;
   // Single-column tables are ambiguous (could be a captioned card): require
@@ -132,9 +138,14 @@ export function buildRuledTableFrom(
   }
 
   // Header preference order: flattened colspan band (carries the full
-  // per-column layer chain) > merged stacked-header band > bold first row.
+  // per-column layer chain) > merged stacked-header band > distinct shaded
+  // first row > bold first row.
+  const shadedFirstRow =
+    !mergedStackedHeader &&
+    shadedFirstRowEligible(cellHasText, keptRowBounds, keptColBounds, shaded);
   const headerQualifies =
     mergedStackedHeader ||
+    shadedFirstRow ||
     (cellHasText[0].every((has, c) => !has || cellIsBold[0][c]) &&
       cellHasText[0].some((has) => has));
   let header: Cell[] | null = null;
@@ -179,7 +190,9 @@ export function buildRuledTableFrom(
  */
 export function buildRuledTable(
   hs: readonly HSeg[],
+  softHs: readonly HSeg[],
   vs: readonly VSeg[],
+  shaded: readonly ShadedRect[],
   hIndices: readonly number[],
   vIndices: readonly number[],
   lines: readonly ProjectedLine[],
@@ -187,11 +200,33 @@ export function buildRuledTable(
   pageHeight: number,
   pass: RuledPass
 ): [TableRun, number[]] | null {
-  const base = buildRuledTableFrom(hs, vs, hIndices, vIndices, lines, pageWidth, pageHeight, pass);
+  const base = buildRuledTableFrom(
+    hs,
+    softHs,
+    vs,
+    shaded,
+    hIndices,
+    vIndices,
+    lines,
+    pageWidth,
+    pageHeight,
+    pass
+  );
   if (base == null) return null;
   const vKept = filterShortVlines(hs, hIndices, vs, vIndices);
   if (vKept.length === vIndices.length) return [base[0], base[1]];
-  const retry = buildRuledTableFrom(hs, vs, hIndices, vKept, lines, pageWidth, pageHeight, pass);
+  const retry = buildRuledTableFrom(
+    hs,
+    softHs,
+    vs,
+    shaded,
+    hIndices,
+    vKept,
+    lines,
+    pageWidth,
+    pageHeight,
+    pass
+  );
   // Take the refined grid only when dropping the stubs measurably stopped the
   // boundaries cutting through text. A stub that sits on a *real* column edge
   // is the common case in dense financial tables; there the straddle census is

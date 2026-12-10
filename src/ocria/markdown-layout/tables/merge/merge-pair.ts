@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): cross-run merging (post-pass over `detect_tables` output).
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): cross-run merging (post-pass over `detect_tables` output).
 
 // `try_detect_table` walks lines top-to-bottom and breaks the run whenever the
 // column count or track alignment changes. That breaks two common shapes into

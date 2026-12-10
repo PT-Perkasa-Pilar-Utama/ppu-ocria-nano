@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): ruled-grid segment helpers.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): ruled-grid segment helpers.
 
-import { f32, totalCmp } from "../../rust.js";
-import type { GraphicPrimitive } from "../../types/geometry.js";
+import { f32, totalCmp, trim } from "../../rust.js";
+import type { GraphicPrimitive, Rect } from "../../types/geometry.js";
 
 // A ruled table is found by extracting the page's horizontal and vertical
 // rules, clustering rules that share a coordinate, and grouping the rules that
@@ -43,17 +43,68 @@ export const TABLE_CROSS_TOLERANCE_PT = 3.0;
 /** Reject candidates whose grid covers nearly the whole page: almost always a page border. */
 export const TABLE_MAX_PAGE_COVERAGE: number = f32(0.95);
 
+/** A visible filled rectangle and its normalised ARGB fill, kept so a ruled table can tell a shaded header row from its body (`shadedFirstRowEligible`). */
+export type ShadedRect = { bbox: Rect; fill: string };
+
+const HEX_DIGITS = /^\+?[0-9a-fA-F]+$/u;
+
+/**
+ * An ARGB hex colour (`ffd9d9d9`) that leaves no mark on a white page: fully
+ * transparent, or near-white.
+ */
+export function isInvisibleInk(argb: string): boolean {
+  // Rust `trim_start_matches('#')` then `u32::from_str_radix(.., 16)`.
+  const digits = argb.replace(/^#+/u, "");
+  if (!HEX_DIGITS.test(digits)) return false;
+  const v = Number.parseInt(digits, 16);
+  if (v > 0xffffffff) return false;
+  const a = Math.floor(v / 0x1000000);
+  const r = (v >>> 16) & 0xff;
+  const g = (v >>> 8) & 0xff;
+  const b = v & 0xff;
+  return (argb.length === 8 && a === 0) || (r >= 0xf5 && g >= 0xf5 && b >= 0xf5);
+}
+
 /**
  * Extract horizontal and vertical line segments from a page's graphics. Each
- * `Stroke` becomes one HSeg or VSeg depending on orientation; each stroked
- * `Rect` contributes its four edges (cell-border rects, table frames).
+ * `Stroke` becomes one HSeg or VSeg depending on orientation; each stroked or
+ * visibly filled `Rect` contributes its four edges (cell-border rects, table
+ * frames). Returns `[hs, vs, soft_hs, shaded]`: `soft_hs` holds the top and
+ * bottom edges of white fill-only boxes, and `shaded` the visible fills.
  */
-export function extractHVSegments(graphics: readonly GraphicPrimitive[]): [HSeg[], VSeg[]] {
+export function extractHVSegments(
+  graphics: readonly GraphicPrimitive[]
+): [HSeg[], VSeg[], HSeg[], ShadedRect[]] {
   const hs: HSeg[] = [];
   const vs: VSeg[] = [];
+  const softHs: HSeg[] = [];
+  // A white (or fully transparent) rule shows only over a coloured fill (a white separator in
+  // a dark header band). On the white page it is invisible: Word draws a white border per
+  // text line inside a tall cell, which cut one row of a SWOT table into 35.
+  const shaded: ShadedRect[] = [];
+  for (const g of graphics) {
+    if ("Rect" in g && g.Rect.fill != null && !isInvisibleInk(g.Rect.fill)) {
+      shaded.push({
+        bbox: { ...g.Rect.bbox },
+        fill: trim(g.Rect.fill).replace(/[A-Z]/gu, (c) => c.toLowerCase()),
+      });
+    }
+  }
+  const invisible = (color: string | null, mx: number, my: number): boolean =>
+    color != null &&
+    isInvisibleInk(color) &&
+    !shaded.some(({ bbox: r }) => {
+      return (
+        mx >= f32(r.x - 1.0) &&
+        mx <= f32(f32(r.x + r.width) + 1.0) &&
+        my >= f32(r.y - 1.0) &&
+        my <= f32(f32(r.y + r.height) + 1.0)
+      );
+    });
   for (const g of graphics) {
     if ("Stroke" in g) {
-      const { x1, y1, x2, y2 } = g.Stroke;
+      const { x1, y1, x2, y2, color } = g.Stroke;
+      if (invisible(color, f32(f32(x1 + x2) * 0.5), f32(f32(y1 + y2) * 0.5))) continue;
       const dy = Math.abs(f32(y1 - y2));
       const dx = Math.abs(f32(x1 - x2));
       if (dy <= TABLE_AXIS_TOLERANCE_PT && dx > 1.0) {
@@ -62,8 +113,24 @@ export function extractHVSegments(graphics: readonly GraphicPrimitive[]): [HSeg[
         vs.push({ y_min: Math.min(y1, y2), y_max: Math.max(y1, y2), x: f32(f32(x1 + x2) * 0.5) });
       }
     } else {
-      const { bbox, stroke } = g.Rect;
-      if (stroke == null) continue;
+      const { bbox, stroke, fill } = g.Rect;
+      // A box shows its edges through a visible border or a visible fill (shaded
+      // cells, Word's borders drawn as thin filled bars); a white fill-only box (a
+      // per-line cell background in a Word table) shows nothing.
+      const mx = f32(bbox.x + f32(bbox.width * 0.5));
+      const my = f32(bbox.y + f32(bbox.height * 0.5));
+      const stroked = stroke != null && !invisible(stroke, mx, my);
+      const filled = fill != null && !isInvisibleInk(fill);
+      if (!stroked && !filled) {
+        // A white box still marks out a row: a timetable or a zebra-striped table
+        // draws its unshaded rows this way, with rules only every few rows.
+        if (fill != null && bbox.width > 1.0 && bbox.height > 1.0) {
+          for (const y of [bbox.y, f32(bbox.y + bbox.height)]) {
+            softHs.push({ x_min: bbox.x, x_max: f32(bbox.x + bbox.width), y });
+          }
+        }
+        continue;
+      }
       const top = bbox.y;
       const bottom = f32(bbox.y + bbox.height);
       const left = bbox.x;
@@ -78,7 +145,7 @@ export function extractHVSegments(graphics: readonly GraphicPrimitive[]): [HSeg[
       }
     }
   }
-  return [hs, vs];
+  return [hs, vs, softHs, shaded];
 }
 
 /**

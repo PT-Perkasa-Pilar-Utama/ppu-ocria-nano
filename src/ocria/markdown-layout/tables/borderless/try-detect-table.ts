@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): try_detect_table.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): try_detect_table.
 
 import { charCount, chars, f32, isWhitespace, trim, trimEnd } from "../../../rust.js";
 import type { ProjectedLine } from "../../../types/page.js";
@@ -262,7 +262,7 @@ export function tryDetectTable(
 
   if (cv > TABLE_ROW_SPACING_MAX_CV) {
     // Suggestive layout but the row cadence is too irregular to trust as a
-    // clean table - surface as a fenced fallback so the structure is at least
+    // clean table - surface its plain lines so the content is at least
     // preserved. Every line the run consumes, not only the rows: lines folded
     // into a row's cells and stepped-over lines are inside `start..end` too.
     const consumed = lines.slice(startIdx, end);

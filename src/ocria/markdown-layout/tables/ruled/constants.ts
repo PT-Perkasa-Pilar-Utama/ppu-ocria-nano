@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): ruled-grid constants.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): ruled-grid constants.
 
 import { f32 } from "../../../rust.js";
 
@@ -47,12 +47,14 @@ export const TABLE_SPINE_MAX_CELL_CHARS = 60;
 export const TABLE_MAX_EMPTY_CELL_FRACTION_WITH_SPINE: number = f32(0.75);
 
 /**
- * Global-pass only: minimum fraction of the column extent a horizontal rule
- * must span to count as a row boundary. A full-height left/right border can
- * union a stray box (logo, sidebar) into a grid component through the shared
+ * Minimum fraction of the column extent a horizontal rule must span to count
+ * as a row boundary. A full-height left/right border can union a stray box
+ * (logo, sidebar, heading accent) into a grid component through the shared
  * vertical line; that box's short rules would otherwise become phantom top
  * rows that vacuum surrounding prose into the table. Real row boundaries span
- * most of the table width.
+ * most of the table width. The global pass drops every rule below this; the
+ * per-region pass only a rule outside the rules that span the table that
+ * covers no whole column and is set apart from the grid by more than a row.
  */
 export const RULED_HLINE_MIN_COVERAGE: number = f32(0.5);
 

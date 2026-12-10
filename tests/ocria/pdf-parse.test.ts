@@ -17,6 +17,7 @@ import { pageInputRaster } from "../../src/ocria/table-model/page-input.js";
 import type { PageInput } from "../../src/ocria/table-model/page-input.js";
 import { mainRotation, uprightInput } from "../../src/ocria/table-model/rotate.js";
 import { canon, loadParseGolden, stage } from "./parse-golden.js";
+import { expectPagesMatch } from "./layout-tolerance.js";
 import { EXACT_OCR, sha } from "./ocr-golden.js";
 import { HAS_NATIVE_FONTS, PDF_GOLDENS, runPdf } from "./pdf-golden.js";
 
@@ -95,11 +96,9 @@ describe.each([...PDF_GOLDENS])("%s", (name) => {
 
   test.if(ocrExact(name))("pages", async () => {
     const run = await runPdf(name);
-    // probabilities from LayoutNet's class head differ from the reference in the last f32 bit
-    const strip = (pages: unknown[]): unknown =>
-      canon(pages.map((p) => ({ ...(p as object), model_classes: [] })));
+    // LayoutNet's class probabilities and order logits differ from the reference in the last f32 bits
     if (exact(name)) {
-      expect(strip(run.pages)).toEqual(strip(g.pages));
+      expectPagesMatch(run.pages, g.pages);
     } else {
       const skeleton = (pages: unknown[]): unknown =>
         pages.map((p) => {

@@ -13,6 +13,7 @@ import {
   clusterVSegments,
   extractHVSegments,
   findGridComponents,
+  isInvisibleInk,
 } from "../../src/ocria/markdown-layout/tables/grid-segments.js";
 import type { GraphicPrimitive } from "../../src/ocria/types/geometry.js";
 
@@ -53,7 +54,8 @@ describe("extractHVSegments", () => {
       { y_min: 20, y_max: 70, x: 10 },
       { y_min: 20, y_max: 70, x: 110 },
     ]);
-    expect(extractHVSegments([rect(null)])).toEqual([[], []]);
+    const [noHs, noVs] = extractHVSegments([rect(null)]);
+    expect([noHs, noVs]).toEqual([[], []]);
   });
 
   test("a rect no wider than a point has no horizontal edges", () => {
@@ -62,6 +64,45 @@ describe("extractHVSegments", () => {
     ]);
     expect(hs).toEqual([]);
     expect(vs.length).toBe(2);
+  });
+});
+
+describe("extractHVSegments visible ink", () => {
+  const box = (fill: string | null, stroke: string | null): GraphicPrimitive => ({
+    Rect: { bbox: { x: 10, y: 20, width: 100, height: 50 }, fill, stroke },
+  });
+
+  test("isInvisibleInk reads white and fully transparent ARGB", () => {
+    expect(isInvisibleInk("ffffffff")).toBe(true);
+    expect(isInvisibleInk("00123456")).toBe(true);
+    expect(isInvisibleInk("fff5f5f5")).toBe(true);
+    expect(isInvisibleInk("ffd9d9d9")).toBe(false);
+    expect(isInvisibleInk("nothex")).toBe(false);
+  });
+
+  test("a visibly filled rect contributes edges and a shaded rect", () => {
+    const [hs, vs, softHs, shaded] = extractHVSegments([box("#FFE6E6E6", null)]);
+    expect(hs.length).toBe(2);
+    expect(vs.length).toBe(2);
+    expect(softHs).toEqual([]);
+    expect(shaded).toEqual([{ bbox: { x: 10, y: 20, width: 100, height: 50 }, fill: "#ffe6e6e6" }]);
+  });
+
+  test("a white fill-only rect gives soft lines only", () => {
+    const [hs, vs, softHs, shaded] = extractHVSegments([box("ffffffff", null)]);
+    expect([hs, vs, shaded]).toEqual([[], [], []]);
+    expect(softHs).toEqual([
+      { x_min: 10, x_max: 110, y: 20 },
+      { x_min: 10, x_max: 110, y: 70 },
+    ]);
+  });
+
+  test("a white stroke is dropped unless a fill sits under it", () => {
+    const white: GraphicPrimitive = {
+      Stroke: { x1: 10, y1: 30, x2: 110, y2: 30, color: "ffffffff", width: 1 },
+    };
+    expect(extractHVSegments([white])[0]).toEqual([]);
+    expect(extractHVSegments([box("ff1f4e79", null), white])[0].length).toBe(3);
   });
 });
 

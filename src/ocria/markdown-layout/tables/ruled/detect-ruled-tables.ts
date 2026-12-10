@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): ruled-table detection over a page's rule segments.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): ruled-table detection over a page's rule segments.
 
 import { f32, totalCmp } from "../../../rust.js";
 import type { ProjectedLine } from "../../../types/page.js";
@@ -105,14 +105,16 @@ export function detectRuledTablesImpl(
   pageHeight: number,
   pass: RuledPass
 ): Array<[TableRun, number[]]> {
-  const { hs, raw_vs: rawVs, vs } = segs;
+  const { hs, raw_vs: rawVs, vs, soft_hs: softHs, shaded } = segs;
   if (hs.length < 2 || vs.length < 2) return [];
   const out: Array<[TableRun, number[]]> = [];
   for (const [hIdx, vIdx] of findGridComponents(hs, vs)) {
     for (const band of splitComponentAtGridGaps(hs, vs, rawVs, hIdx, vIdx)) {
       const run = buildRuledTable(
         hs,
+        softHs,
         band.vs,
+        shaded,
         band.h_idx,
         band.v_idx,
         lines,

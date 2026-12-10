@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): fragmented-cluster re-extraction.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): fragmented-cluster re-extraction.
 
 // `try_detect_table` closes a run whenever the per-row cell count changes, so
 // one real table with sparse rows (row-label column present on some rows only,

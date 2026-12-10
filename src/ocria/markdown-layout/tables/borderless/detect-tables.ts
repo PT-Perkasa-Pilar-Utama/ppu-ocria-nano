@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): detect_tables entry points.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): detect_tables entry points.
 
 import { f32 } from "../../../rust.js";
 import type { GraphicPrimitive, Rect } from "../../../types/geometry.js";
@@ -16,6 +16,7 @@ import type { SpanPiece, TableRun } from "../types.js";
 import { RULE_BAND_MIN_HEIGHT_PT, RULE_BAND_MIN_LINES } from "./constants.js";
 import { computeLinePieces } from "./span-pieces.js";
 import { tryDetectTable } from "./try-detect-table.js";
+import { tryDetectGutterTable } from "./try-detect-gutter-table.js";
 import { tryDetectTableInferred } from "./try-detect-inferred.js";
 
 /**
@@ -250,10 +251,12 @@ export function twoRowSecondPass(
     // into the preceding table run.
     let floor = gs;
     while (i < ge) {
-      const run = tryDetectTableInferred(lines, pieces, i, floor, true, false);
+      let run = tryDetectTableInferred(lines, pieces, i, floor, true, false);
       // A run that reaches past the gap is exactly the theft case the gap
       // restriction exists to prevent.
-      if (run !== null && run.end <= ge && run.start >= gs) {
+      if (run !== null && !(run.end <= ge && run.start >= gs)) run = null;
+      run ??= tryDetectGutterTable(lines, pieces, i, ge);
+      if (run !== null) {
         floor = run.end;
         i = run.end;
         extra.push(run);

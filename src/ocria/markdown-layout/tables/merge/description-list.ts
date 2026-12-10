@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): description-list 2-column table detector.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): description-list 2-column table detector.
 
 // Catches borderless 2-column tables that the main `try_detect_table` rejects
 // because `TABLE_MIN_COLUMNS = 3`. Signature:

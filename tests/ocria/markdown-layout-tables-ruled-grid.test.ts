@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // The #[cfg(test)] tests of liteparse markdown_layout/tables.rs for the ruled-grid
-// boundary helpers, rule bands and rowspan mask (crates-v2.21.2).
+// boundary helpers, rule bands and rowspan mask (crates-v2.23.3).
 
 import { describe, expect, test } from "bun:test";
 

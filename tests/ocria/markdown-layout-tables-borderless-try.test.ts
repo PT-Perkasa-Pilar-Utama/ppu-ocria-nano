@@ -121,4 +121,27 @@ describe("run text accounting", () => {
     const run = mkRun([[cell("50D"), cell("659249")]], [cell("Model"), cell("Order No.")], 3);
     expect(linesLeftOut(run, lines)).toEqual([2]);
   });
+  test("lines_left_out_tells_a_skipped_row_from_its_lookalikes", () => {
+    // Three rows repeating the same values; the grid skipped the middle
+    // one. Every word of it is also in the table, so only its items show
+    // that no cell took it.
+    const lines = [
+      line("Active Yes", 10.0, 10.0, 12.0, 10.0),
+      line("Active Yes", 4.0, 25.0, 12.0, 10.0),
+      line("Active Yes", 10.0, 40.0, 12.0, 10.0),
+    ];
+    lines.forEach((l, i) => {
+      l.span_item_indices = [i * 2, i * 2 + 1];
+    });
+    const run = mkRun(
+      [
+        [cell("Active", null, [0]), cell("Yes", null, [1])],
+        [cell(""), cell("")],
+        [cell("Active", null, [4]), cell("Yes", null, [5])],
+      ],
+      null,
+      3
+    );
+    expect(linesLeftOut(run, lines)).toEqual([1]);
+  });
 });

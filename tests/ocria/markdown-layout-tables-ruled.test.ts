@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // The #[cfg(test)] tests of liteparse markdown_layout/tables.rs that run the whole
-// ruled-grid detector (crates-v2.21.2).
+// ruled-grid detector (crates-v2.23.3).
 
 import { describe, expect, test } from "bun:test";
 

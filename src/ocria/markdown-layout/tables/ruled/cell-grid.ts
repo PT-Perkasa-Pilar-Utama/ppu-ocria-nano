@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): CellGrid.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): CellGrid.
 
 import { f32, totalCmp, trim } from "../../../rust.js";
 import type { Cell } from "../../block-types.js";
@@ -148,9 +148,12 @@ function median(values: readonly number[]): number {
  * row). A row is dropped iff it has no text in any cell AND its height is
  * < 80% of the median non-empty row height; the height gate preserves real
  * fill-in-the-blank forms whose empty body rows are full height. `ys` are the
- * row boundaries (length `nRows + 1`). Returns the kept rows' heights.
+ * row boundaries (length `nRows + 1`). Returns the kept rows' `[y0, y1]` bounds.
  */
-export function cellGridCollapsePhantomRows(g: CellGrid, ys: readonly number[]): number[] {
+export function cellGridCollapsePhantomRows(
+  g: CellGrid,
+  ys: readonly number[]
+): Array<[number, number]> {
   const nRows = cellGridNRows(g);
   const rowHeights = Array.from({ length: nRows }, (_, r) => f32(ys[r + 1] - ys[r]));
   const nonemptyHeights = rowHeights.filter((_, r) => g.has_text[r].some((t) => t));
@@ -159,7 +162,10 @@ export function cellGridCollapsePhantomRows(g: CellGrid, ys: readonly number[]):
     const hasText = g.has_text[r].some((t) => t);
     return hasText || rowHeights[r] >= f32(medianH * f32(0.8));
   });
-  const kept = filterBy(rowHeights, keep);
+  const kept = filterBy(
+    Array.from({ length: nRows }, (_, r): [number, number] => [ys[r], ys[r + 1]]),
+    keep
+  );
   cellGridRetainRows(g, keep);
   return kept;
 }
@@ -169,9 +175,12 @@ export function cellGridCollapsePhantomRows(g: CellGrid, ys: readonly number[]):
  * left/right borders as thin strip rects ~5pt wide, which become phantom
  * text-less columns. Drop a column iff it is both empty AND narrower than 30%
  * of the median text-bearing column. `xs` are the column boundaries (length
- * `nCols + 1`).
+ * `nCols + 1`). Returns the kept columns' x-bounds.
  */
-export function cellGridCollapsePhantomCols(g: CellGrid, xs: readonly number[]): void {
+export function cellGridCollapsePhantomCols(
+  g: CellGrid,
+  xs: readonly number[]
+): Array<[number, number]> {
   const nRows = cellGridNRows(g);
   const nCols = cellGridNCols(g);
   const colHasText = Array.from({ length: nCols }, (_, c) =>
@@ -181,5 +190,10 @@ export function cellGridCollapsePhantomCols(g: CellGrid, xs: readonly number[]):
   const nonemptyWidths = colWidths.filter((_, c) => colHasText[c]);
   const medianW = median(nonemptyWidths.length > 0 ? nonemptyWidths : colWidths);
   const keepCol = colHasText.map((has, c) => has || colWidths[c] >= f32(medianW * f32(0.3)));
+  const kept = filterBy(
+    Array.from({ length: nCols }, (_, c): [number, number] => [xs[c], xs[c + 1]]),
+    keepCol
+  );
   cellGridRetainCols(g, keepCol);
+  return kept;
 }

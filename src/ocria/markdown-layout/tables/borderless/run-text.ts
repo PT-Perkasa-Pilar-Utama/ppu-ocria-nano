@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.21.2, Apache-2.0): what a table run keeps of its lines.
+// Port of liteparse crates/liteparse/src/markdown_layout/tables.rs (crates-v2.23.3, Apache-2.0): what a table run keeps of its lines.
 
 import { isAsciiDigit, splitWhitespace } from "../../../rust-extra.js";
 import { chars, f32, isWhitespace, trim } from "../../../rust.js";
@@ -38,29 +38,44 @@ export function runTextKept(run: TableRun, lines: ProjectedLine[]): number | nul
 }
 
 /**
- * Lines inside a run's span that none of its cells or interstitials took a
- * word from. The classifier skips the span, so these would be dropped. A line
- * that shares even one word with the table stays with it, so nothing the table
- * already shows is repeated.
+ * Lines inside a run's span that none of its cells or interstitials took
+ * from. The classifier skips the span, so these would be dropped.
+ *
+ * A line that knows its source items is judged by them: it is left out when
+ * no cell holds one of its items. Otherwise it falls back to words, where a
+ * line that shares even one word with the table stays with it, so nothing
+ * the table already shows is repeated. Words alone cannot tell a skipped row
+ * from its neighbours when every row repeats the same values ("Active",
+ * "Yes", "-40 to 125").
  */
 export function linesLeftOut(run: TableRun, lines: ProjectedLine[]): number[] {
   const cells = runCells(run);
   if (cells === null) return [];
   const words = new Map<string, number>();
+  const items = new Set<number>();
   for (const cell of cells) {
     for (const w of splitWhitespace(cell.text)) words.set(w, (words.get(w) ?? 0) + 1);
+    for (const it of cell.text_item_indices) items.add(it);
   }
   const out: number[] = [];
   for (let i = run.start; i < Math.min(run.end, lines.length); i++) {
+    const line = lines[i];
+    if (trim(line.text) === "") continue;
+    if (items.size > 0 && line.span_item_indices.length > 0) {
+      if (!line.span_item_indices.some((it) => items.has(it))) {
+        out.push(i);
+        continue;
+      }
+    }
     let taken = false;
-    for (const w of splitWhitespace(lines[i].text)) {
+    for (const w of splitWhitespace(line.text)) {
       const n = words.get(w);
       if (n !== undefined && n > 0) {
         words.set(w, n - 1);
         taken = true;
       }
     }
-    if (!taken && trim(lines[i].text) !== "") out.push(i);
+    if (!taken) out.push(i);
   }
   return out;
 }

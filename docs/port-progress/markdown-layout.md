@@ -1,7 +1,7 @@
 # Port progress: markdown block classification
 
 Port of LiteParse `stages::document_signals`, `stages::extract_blocks` and `markdown_layout/*`
-(crates-v2.21.2). Rust reference: `<scratchpad>/ext/liteparse/crates/liteparse/src/`.
+(synced to crates-v2.23.3). Rust reference: `<scratchpad>/ext/liteparse/crates/liteparse/src/`.
 
 ## Module contract (fixed; all workers follow it)
 
@@ -113,6 +113,42 @@ Open items:
   parameters are dropped; `positionedBlock` and `sourcedBlock` copy the box and index list they are given, because Rust moves
   or clones what a caller passes and the deskew rotate-back later edits block boxes in place.
 - `Grid::to_span_rows` is `toSpanRows` in `table-model/grid.ts` (another agent's port); classify imports it.
+
+## Sync to crates-v2.23.3
+
+`markdown_layout/*` is synced by end state to `crates-v2.23.3` (diff of each file between the two tags). Every file under
+`markdown-layout/` whose Rust file changed carries the new tag in its header; `inline`, `lists` and `repetition` did not
+change upstream and keep the old tag.
+
+| Upstream change                                                                                                         | TS                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| #548 wrapped bookmark headings: `outline_heading_match`, `complete_outline_heading`, `HeadingRun`                       | `headings/sources.ts` (`outlineHeadingMatch`), `classify/outline-heading.ts`, `region-ctx.ts`, `heading-level.ts`, `heading-emit.ts`    |
+| #581 cached table runs keyed by the exact fused line range                                                              | `classify/classify-page.ts` (`crossRegionMerge`, `regionRanges`)                                                                        |
+| #731 band retry beside a tall body leaf (`band_trim`), #701/#704 code leaves (`is_code_leaf`)                           | `cross-region/band-trim.ts`, `leaves.ts`, `find-merge.ts`                                                                               |
+| #683 underline and strike: hr through-the-line rule, uniform-style filter, `decorate_table_cells`, HTML `<u>` and `<s>` | `hr/index.ts`, `paragraphs/accum.ts` (`blockUniformStyle`), `classify/body-lines.ts`, `table-fix/decorate.ts`, `render/table-render.ts` |
+| #713 grid fallbacks and no-layout pages as plain lines (`render_plain_lines`), headerless merged tables stay HTML       | `render/render-blocks.ts` (`renderPlainLines`)                                                                                          |
+| #645/#746 leader stripping, soft hyphen in `text_char`, CJK mono prose, vetoed columns reordered                        | `classify/model-page.ts`, `model-tables.ts`, `code.ts`, `vetoed-columns.ts`, `region-tables.ts`, `classify-region.ts`                   |
+| #685, #664, #700, #731 (gutter table), #593                                                                             | `tables/**` (see the `markdown-tables` entry in port-notes.md)                                                                          |
+
+Not in this module although the task list names them: #697/#707 (soft hyphens in block text) is `stages.rs`
+(`stages/soft-hyphens.ts`), #732 (inline math columns) is projection.
+
+Differences from the Rust:
+
+- `renderPlainLines(lines)` returns the text to append instead of taking `&mut String`.
+- Rust keeps a thread-local `REORDERED` flag so a region whose vetoed grid was reordered is not reordered again. Here it is a
+  module-level `regionReordered` flag in `classify-region.ts`, reset in a `finally`.
+- `RegionCtx` gained `outlineHeadingRun`, `tableCovered` and `interruptionPositions`: locals of the Rust `classify_region`.
+- `lineLevel` takes the line index and returns the bookmark entry it matched; `emitHeading` takes that entry.
+
+Tests added: `markdown-layout-wrapped-outline` (the 13 tests of `wrapped_outline_tests.rs`),
+`markdown-layout-classify-cache` (2), `markdown-layout-cross-region-band` (3), `markdown-layout-render-plain`
+(`grid_fallback_renders_plain_lines` plus 3 checks), `markdown-layout-stages-pipeline` (`page_without_projected_lines_falls_back_to_plain_text`,
+`blank_page_renders_empty`), and, with no Rust counterpart, `markdown-layout-table-fix-decorate`, `markdown-layout-classify-leaders`,
+one `hr` test and the `outline_heading_match` tests in `markdown-layout-headings`.
+
+Tests (`bun test tests/ocria/markdown-layout`): 401 pass, 1 fail. The failure is the golden test `structured > layout.input
+and layout.signals to layout.blocks`; it compares against v2.21.2 goldens until the new goldens land.
 
 ## Worker sections
 

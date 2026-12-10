@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): bold headings and paragraph text.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): bold headings and paragraph text.
 
 import type { ProjectedLine } from "../../types/page.js";
 import { looksLikeBoldHeading } from "../headings/index.js";
-import { lineUniformStyle, renderLineInline } from "../inline/index.js";
+import { renderLineInline } from "../inline/index.js";
 import {
   appendToParagraph,
+  blockUniformStyle,
   collapseWhitespace,
   continuesHyphenWrap,
   continuesParagraph,
@@ -42,7 +43,7 @@ export function emitBoldHeading(
   pushHeading(ctx, line, text, level);
   // Arm the heading_run so a wrapped continuation on the next line merges into this heading
   // instead of emitting as a second one.
-  ctx.headingRun = [level, lineIdx];
+  ctx.headingRun = { level, last_line: lineIdx, outline: null };
   return true;
 }
 
@@ -58,11 +59,11 @@ export function emitParagraphLine(ctx: RegionCtx, line: ProjectedLine, text: str
   state.resetList();
   const inline = renderLineInline(line);
   const raw = collapseWhitespace(text);
-  // Strike has no block-level Paragraph flag, so a struck line must keep the per-line `inline`
-  // rendering (which emits `~~…~~`) rather than take the uniform raw-text fast path.
-  const style = lineUniformStyle(line);
-  const uniform: [boolean, boolean] | null =
-    style !== null && !style.strike ? [style.bold, style.italic] : null;
+  // Strike, underline, mono, and script have no block-level Paragraph flag, so a line carrying
+  // any of them must keep the per-line `inline` rendering rather than take the uniform raw-text
+  // fast path.
+  const style = blockUniformStyle(line);
+  const uniform: [boolean, boolean] | null = style !== null ? [style.bold, style.italic] : null;
   state.paragraph = {
     raw,
     inline,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/test_helpers.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/markdown_layout/test_helpers.rs (crates-v2.23.3, Apache-2.0).
 
 // Fixtures for the markdown-layout unit tests. Test-only: nothing in src imports this file.
 
@@ -64,6 +64,7 @@ export function page(lines: ProjectedLine[]): ParsedPage {
     structure_tree: null,
     blocks: null,
     ocr_deskew: null,
+    auto_upright_turns: 0,
   };
 }
 

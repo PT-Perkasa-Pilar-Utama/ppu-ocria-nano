@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): code-run heuristics.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): code-run heuristics.
 
 import { splitWhitespace } from "../../rust-extra.js";
 import { chars, f32, isWhitespace, trim, trimEnd, trimStart } from "../../rust.js";
 
 const CODE_SYMBOLS = "{}[];=<>|\\$^~`";
 
+/** Kana, CJK ideographs, Hangul syllables and the full-width forms block. */
+const CJK_CHAR = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/u;
+
 /** A monospace run that reads as prose rather than code: lines of several words, almost no code punctuation. */
 export function monoRunReadsAsProse(lines: readonly string[]): boolean {
   const nonempty = lines.map(trim).filter((l) => l !== "");
   if (nonempty.length === 0) return false;
+  // CJK prose sets every character full-width, so it reads as monospace, and has no spaces to
+  // count words by: a run that is largely CJK text is prose, never code
+  let cjk = 0;
+  let visible = 0;
+  for (const c of nonempty.flatMap((l) => chars(l))) {
+    if (isWhitespace(c)) continue;
+    visible += 1;
+    if (CJK_CHAR.test(c)) cjk += 1;
+  }
+  if (visible > 0 && cjk * 10 >= visible * 3) return true;
   const words = nonempty.reduce((n, l) => n + splitWhitespace(l).length, 0);
   const nChars = nonempty.reduce((n, l) => n + chars(l).filter((c) => !isWhitespace(c)).length, 0);
   const symbols = nonempty.reduce(

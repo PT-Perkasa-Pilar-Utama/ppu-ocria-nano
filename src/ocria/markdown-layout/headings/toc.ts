@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/headings.rs (crates-v2.21.2, Apache-2.0): table-of-contents detection.
+// Port of liteparse crates/liteparse/src/markdown_layout/headings.rs (crates-v2.23.3, Apache-2.0): table-of-contents detection.
 
 import { f32, isAlphabetic, isWhitespace, trim } from "../../rust.js";
 import { isAsciiDigit, toAsciiLowercase, trimEndChars } from "../../rust-extra.js";

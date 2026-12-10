@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/hr.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/markdown_layout/hr.rs (crates-v2.23.3, Apache-2.0).
 
 import { f32, totalCmp } from "../../rust.js";
 import type { Rect } from "../../types/geometry.js";
@@ -20,8 +20,8 @@ const HR_MIN_WIDTH_FRACTION = f32(0.3);
 
 /**
  * Vertical tolerance (points) for treating a stroke as "underlining" the
- * nearest text line. Strokes within this band of a text line's baseline are
- * dropped: they're underlines, not rules.
+ * nearest text line. Strokes from a line's top edge down to this far below its
+ * bottom edge are dropped: they're text decorations, not rules.
  */
 const HR_UNDERLINE_PROXIMITY_PT = f32(3.0);
 
@@ -33,8 +33,8 @@ const HR_UNDERLINE_PROXIMITY_PT = f32(3.0);
  * rule reports the region it actually occupies rather than just its baseline.
  * An HR is a roughly horizontal stroke that spans at least
  * `HR_MIN_WIDTH_FRACTION` of the page width, is thinner than
- * `HR_MAX_THICKNESS_PT`, and does not sit on the baseline of any text line
- * (which would make it an underline).
+ * `HR_MAX_THICKNESS_PT`, and does not run through or just below any text line
+ * (which would make it a strikethrough or underline).
  */
 export function detectHorizontalRules(page: ParsedPage): Rect[] {
   if (page.graphics.length === 0 || page.page_width <= 0) return [];
@@ -52,16 +52,19 @@ export function detectHorizontalRules(page: ParsedPage): Rect[] {
     const xmin = Math.min(x1, x2);
     const xmax = Math.max(x1, x2);
 
-    // Drop if this stroke sits on a text-line baseline: it's an underline, not a divider.
-    const isUnderline = page.projected_lines.some((line) => {
+    // Drop if this stroke sits through or just below a text line: it's a
+    // strikethrough or underline, not a divider.
+    const isTextDecoration = page.projected_lines.some((line) => {
+      const top = line.bbox.y;
       const bottom = f32(line.bbox.y + line.bbox.height);
       return (
-        Math.abs(f32(y - bottom)) < HR_UNDERLINE_PROXIMITY_PT &&
-        xmin >= f32(line.bbox.x - 2) &&
-        xmax <= f32(f32(line.bbox.x + line.bbox.width) + 2)
+        y >= f32(top - 1) &&
+        y <= f32(bottom + HR_UNDERLINE_PROXIMITY_PT) &&
+        xmin >= f32(line.bbox.x - 4) &&
+        xmax <= f32(f32(line.bbox.x + line.bbox.width) + 4)
       );
     });
-    if (isUnderline) continue;
+    if (isTextDecoration) continue;
     rules.push({
       x: xmin,
       y,

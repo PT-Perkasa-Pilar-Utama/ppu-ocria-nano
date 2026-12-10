@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/paragraphs.rs (crates-v2.21.2, Apache-2.0): paragraph accumulator.
+// Port of liteparse crates/liteparse/src/markdown_layout/paragraphs.rs (crates-v2.23.3, Apache-2.0): paragraph accumulator.
 
 import { rectExtend } from "../../types/geometry.js";
 import type { Rect } from "../../types/geometry.js";
 import type { ProjectedLine } from "../../types/page.js";
 import { appendInlineContinuation, lineUniformStyle, renderLineInline } from "../inline/index.js";
+import type { SpanStyle } from "../inline/index.js";
 import { collapseWhitespace, dehyphenateJoin } from "./text.js";
 import { trim } from "../../rust.js";
 
@@ -35,6 +36,15 @@ export type ParaAccum = {
 };
 
 /**
+ * The line's uniform style when a block-level Paragraph flag can carry it, else null. A line
+ * with strike, underline, mono or script text keeps its per-line `inline` rendering.
+ */
+export function blockUniformStyle(line: ProjectedLine): SpanStyle | null {
+  const s = lineUniformStyle(line);
+  return s !== null && !s.strike && !s.underline && !s.mono && !s.sup && !s.sub ? s : null;
+}
+
+/**
  * Append `nextLine` to a paragraph accumulator. Maintains both the `raw` and
  * `inline` text representations and updates the running `uniform` flag.
  * De-hyphenation runs on the `raw` boundary; the `inline` boundary mirrors it
@@ -45,10 +55,9 @@ export function appendToParagraph(accum: ParaAccum, nextLine: ProjectedLine): vo
   const nextRaw = collapseWhitespace(trim(nextLine.text));
   if (nextRaw === "") return;
   const nextInline = renderLineInline(nextLine);
-  // A struck line has no block-level flag, so it can't use the uniform
-  // raw-text fast path: drop it to null to force the `inline` rendering.
-  const style = lineUniformStyle(nextLine);
-  const nextUniform = style !== null && !style.strike ? style : null;
+  // Strike, underline, mono, and script have no block-level flag, so they can't use
+  // the uniform raw-text fast path: drop to null to force the `inline` rendering.
+  const nextUniform = blockUniformStyle(nextLine);
 
   accum.bbox = rectExtend(accum.bbox ?? undefined, nextLine.bbox);
   accum.item_indices.push(...nextLine.span_item_indices);

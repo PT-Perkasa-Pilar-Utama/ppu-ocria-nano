@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): `classify_region`.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): `classify_region`.
 
 import { f32, totalCmp, trim, trimEnd } from "../../rust.js";
 import type { OutlineTarget } from "../../types/document.js";
@@ -19,6 +19,7 @@ import type { YInterruption } from "./interruption.js";
 import { FlowState } from "./flow-state.js";
 import { continueListItem, emitListItem } from "./list-lines.js";
 import type { RegionCtx } from "./region-ctx.js";
+import { vetoedColumnsReordered } from "./vetoed-columns.js";
 import { detectRegionTables, emitTableRun, tableYExtents } from "./region-tables.js";
 import { isRotatedLine, rotatedTextIsContent, withoutStraySideways } from "./rotated.js";
 
@@ -83,19 +84,31 @@ function classifyLine(ctx: RegionCtx, lineIdx: number): void {
     return;
   }
 
-  const { level, tocSuppress } = lineLevel(ctx, line, text);
+  const { level, tocSuppress, outlineMatch } = lineLevel(ctx, line, lineIdx, text);
   // Gate the unconditional merge: only fold body-sized continuations that *look* like the rest of
   // a heading, not body prose. Reject the candidate if it starts a list item (`l.`, `1.`, `· `…)
   // or contains a mid-sentence period — both are unambiguous prose signals and never appear
   // inside a real wrapped heading.
   const contLooksLikeHeading = parseListMarker(text) === null && !text.includes(". ");
   if (level === null && mergeIntoHeadingRun(ctx, line, lineIdx, text, contLooksLikeHeading)) return;
-  if (level !== null && emitHeading(ctx, line, lineIdx, text, level)) return;
+  if (level !== null && emitHeading(ctx, line, lineIdx, text, level, outlineMatch)) return;
 
   if (emitListItem(ctx, line, lineIdx, text, tocSuppress)) return;
   if (continueListItem(ctx, line, lineIdx, text)) return;
   if (emitBoldHeading(ctx, line, lineIdx, text, tocSuppress)) return;
   emitParagraphLine(ctx, line, text);
+}
+
+/** Set while `classifyRegion` re-reads a region whose vetoed grid was reordered by column. */
+let regionReordered = false;
+
+/** The first non-null `pick(item)`, like `Iterator::find_map`. */
+function firstNonNull<T, R>(items: readonly T[], pick: (item: T) => R | null): R | null {
+  for (const item of items) {
+    const r = pick(item);
+    if (r !== null) return r;
+  }
+  return null;
 }
 
 /**
@@ -116,7 +129,34 @@ export function classifyRegion(
   precomputedTables: TableRun[] | null
 ): PositionedBlock[] {
   const rotatedContent = rotatedTextIsContent(page);
-  const tableRuns = detectRegionTables(page, lines, ruleSegments, precomputedTables);
+  const { runs: tableRuns, vetoed } = detectRegionTables(
+    page,
+    lines,
+    ruleSegments,
+    precomputedTables
+  );
+  // A vetoed grid of side-by-side text lists reads column by column, not across the gutter
+  // (once: the reordered lines are not reordered again).
+  if (!regionReordered) {
+    const reordered = firstNonNull(vetoed, (run) => vetoedColumnsReordered(lines, run));
+    if (reordered !== null) {
+      regionReordered = true;
+      try {
+        return classifyRegion(
+          reordered,
+          interruptions,
+          page,
+          ruleSegments,
+          headingMap,
+          outline,
+          tocPage,
+          null
+        );
+      } finally {
+        regionReordered = false;
+      }
+    }
+  }
 
   // Region-wide pre-pass: which line indices carry a lettered/roman marker (`a.`, `i.`) that
   // belongs to a confirmed sequential list run. Only these are treated as list items below — a
@@ -138,6 +178,7 @@ export function classifyRegion(
   const regionInterruptions = interruptions
     .filter(([y, kind]) => "Table" in kind || !inTableBand(y))
     .sort((a, b) => totalCmp(a[0], b[0]));
+  const interruptionPositions = regionInterruptions.map(([y]) => y);
   const queue = new InterruptionQueue(regionInterruptions);
 
   const ctx: RegionCtx = {
@@ -150,6 +191,9 @@ export function classifyRegion(
     blocks: [],
     state: new FlowState(),
     headingRun: null,
+    outlineHeadingRun: null,
+    tableCovered,
+    interruptionPositions,
     tocTitleEmitted: false,
     orderedListLines,
   };

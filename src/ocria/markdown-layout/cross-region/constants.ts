@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.21.2, Apache-2.0): thresholds.
+// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.23.3, Apache-2.0): thresholds.
 
 import { f32 } from "../../rust.js";
 
@@ -31,6 +31,14 @@ export const CR_PROSE_VFILL: number = f32(0.55);
  */
 export const CR_PROSE_LEAF_MIN_CHARS = 16.0;
 /**
+ * ...and is made of words. A leaf with digits on every line, and this fraction or
+ * more of its letters and digits digits, is a column of codes or values
+ * ("CHUJP 347u8,4 O845AP", "8.33 ± 0.24Å") however long its cells run. Prose,
+ * address and name-card leaves stay under 0.2; a contact card's "Email:" line
+ * keeps it prose despite the phone numbers.
+ */
+export const CR_CODE_LEAF_MIN_DIGIT_FRAC: number = f32(0.3);
+/**
  * A prose side is dominated by single-cell lines: when this fraction or more of
  * a side's lines split into >= 2 cells, it's a sliced table half (row
  * fragments with internal column gaps), not flowing text.
@@ -55,5 +63,10 @@ export const CR_TWO_COL_MIN_ROWS = 3;
  * this multiple of line height of the previous label line's bottom.
  */
 export const CR_LABEL_WRAP_GAP_FACTOR = 1.5;
+/**
+ * Band retry: a line with this many words (tokens more letters than digits)
+ * inside the band is a sentence, not a row of labels and cells.
+ */
+export const CR_BAND_MAX_LINE_WORDS = 10;
 /** Maximum x-overlap between sibling V-cut slices, as a fraction of the narrower side's width. */
 export const CR_SIBLING_MAX_X_OVERLAP_FRAC: number = f32(0.4);

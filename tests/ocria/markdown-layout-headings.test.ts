@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// Port of the #[cfg(test)] tests of liteparse markdown_layout/headings.rs (crates-v2.21.2).
+// Port of the #[cfg(test)] tests of liteparse markdown_layout/headings.rs (crates-v2.23.3).
 
 import { describe, expect, test } from "bun:test";
 
@@ -16,13 +16,14 @@ import {
   looksLikeBoldHeading,
   looksLikeNumberedBoldHeading,
   looksLikeTocEntry,
-  outlineHeadingLevel,
+  outlineHeadingMatch,
   pageIsToc,
   parseHeadingRole,
   structHeadingLevel,
   tocEntryArabicNumber,
 } from "../../src/ocria/markdown-layout/headings/index.js";
 import { line, page } from "../../src/ocria/markdown-layout/test-helpers.js";
+import type { OutlineTarget } from "../../src/ocria/types/document.js";
 import type { ProjectedLine } from "../../src/ocria/types/page.js";
 import { textItem } from "../../src/ocria/types/text-item.js";
 
@@ -215,23 +216,31 @@ describe("headings (added)", () => {
 
   test("outline entries match by title prefix near the line", () => {
     const l = line("Nutrition basics", 50, 100, 12, 12);
+    const level = (o: OutlineTarget[], text: string): number | null =>
+      outlineHeadingMatch(l, 792, o, text, null)?.level ?? null;
     const outline = [{ level: 9, title: "Nutrition", page_index: 0, y_pdf: 792 - 100 }];
-    expect(outlineHeadingLevel(l, 792, outline, l.text)).toBe(6);
-    expect(outlineHeadingLevel(l, 792, [], l.text)).toBeNull();
-    expect(outlineHeadingLevel(l, 792, outline, "   ")).toBeNull();
+    expect(level(outline, l.text)).toBe(9);
+    expect(level([], l.text)).toBeNull();
+    expect(level(outline, "   ")).toBeNull();
     const far = [{ level: 1, title: "Nutrition", page_index: 0, y_pdf: 100 }];
-    expect(outlineHeadingLevel(l, 792, far, l.text)).toBeNull();
+    expect(level(far, l.text)).toBeNull();
     const offPage = [{ level: 2, title: "Nutrition", page_index: 0, y_pdf: 5000 }];
-    expect(outlineHeadingLevel(l, 792, offPage, l.text)).toBe(2);
+    expect(level(offPage, l.text)).toBe(2);
     const noY = [{ level: 3, title: "Nutrition", page_index: 0, y_pdf: null }];
-    expect(outlineHeadingLevel(l, 792, noY, l.text)).toBe(3);
+    expect(level(noY, l.text)).toBe(3);
     const prose = "Nutrition is key. It matters. Always.";
-    expect(outlineHeadingLevel(l, 792, noY, prose)).toBeNull();
+    expect(level(noY, prose)).toBeNull();
     const runIn = "Nutrition. A long body sentence follows the label here";
-    expect(outlineHeadingLevel(l, 792, noY, runIn)).toBeNull();
-    expect(
-      outlineHeadingLevel(l, 792, [{ level: 1, title: "  ", page_index: 0, y_pdf: null }], l.text)
-    ).toBeNull();
+    expect(level(noY, runIn)).toBeNull();
+    expect(level([{ level: 1, title: "  ", page_index: 0, y_pdf: null }], l.text)).toBeNull();
+  });
+
+  test("outline match skips the excluded entry and returns the entry itself", () => {
+    const l = line("Nutrition basics", 50, 100, 12, 12);
+    const first = { level: 1, title: "Nutrition", page_index: 0, y_pdf: null };
+    const second = { level: 2, title: "Nutrition basics", page_index: 0, y_pdf: null };
+    expect(outlineHeadingMatch(l, 792, [first, second], l.text, null)).toBe(first);
+    expect(outlineHeadingMatch(l, 792, [first, second], l.text, first)).toBe(second);
   });
 
   test("repeated large labels do not make heading levels and rotated or figure lines are skipped", () => {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): the layout model's view of a page.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): the layout model's view of a page.
 
 import { roundF32 } from "../../rust-extra.js";
-import { asInt, f32, isAlphanumeric, isWhitespace, trim } from "../../rust.js";
+import { asInt, chars, f32, isAlphanumeric, isWhitespace, trim } from "../../rust.js";
 import { rectExtend } from "../../types/geometry.js";
 import type { Rect } from "../../types/geometry.js";
 import type { ParsedPage, ProjectedLine } from "../../types/page.js";
@@ -49,7 +49,33 @@ export function residualLine(line: ProjectedLine, rest: TextItem[]): ProjectedLi
 export function textChar(ch: string): boolean {
   // SAFETY: `ch` is one code point from a string iteration.
   const cp = ch.codePointAt(0) as number;
-  return isAlphanumeric(ch) || (cp >= 0x80 && !isWhitespace(ch));
+  return isAlphanumeric(ch) || (cp >= 0x80 && !isWhitespace(ch) && cp !== 0x00ad);
+}
+
+const LEADER_GLYPHS = new Set([".", "\u00B7", "\u2026", "\u2022", "_", "\u2219"]);
+
+/** `text` without its leader runs: three or more of the same dot / underscore / ellipsis glyph. */
+export function stripLeaderRuns(text: string): string {
+  const cs = chars(text);
+  let out = "";
+  let i = 0;
+  while (i < cs.length) {
+    const c = cs[i];
+    const leader = LEADER_GLYPHS.has(c);
+    let j = i;
+    let same = 0;
+    while (j < cs.length && leader && (cs[j] === c || cs[j] === " ")) {
+      if (cs[j] === c) same += 1;
+      j += 1;
+    }
+    if (leader && same >= 3) {
+      i = j;
+    } else {
+      out += c;
+      i += 1;
+    }
+  }
+  return out;
 }
 
 /**

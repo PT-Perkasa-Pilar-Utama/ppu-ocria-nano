@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// The #[cfg(test)] tests of liteparse markdown_layout/hr.rs (crates-v2.21.2), ported.
+// The #[cfg(test)] tests of liteparse markdown_layout/hr.rs (crates-v2.23.3), ported.
 
 import { describe, expect, test } from "bun:test";
 
@@ -52,5 +52,18 @@ describe("hr", () => {
       ]
     );
     expect(detectHorizontalRules(p).map((r) => r.y)).toEqual([100, 300]);
+  });
+
+  // Added in the TypeScript port: #683 widened the underline test to a strikethrough through the
+  // line, which upstream does not cover with a unit test.
+  test("hr strikethrough through a text line is dropped", () => {
+    const textLine = line("struck ".repeat(16), 50, 100, 10, 10);
+    const mid = textLine.bbox.y + textLine.bbox.height / 2;
+    const through = pageWithGraphics([textLine], [stroke(50, mid, 450, mid, 0.5)]);
+    expect(detectHorizontalRules(through)).toEqual([]);
+    // a rule well below the line stays a rule
+    const below = textLine.bbox.y + textLine.bbox.height + 10;
+    const far = pageWithGraphics([textLine], [stroke(50, below, 450, below, 0.5)]);
+    expect(detectHorizontalRules(far).length).toBe(1);
   });
 });

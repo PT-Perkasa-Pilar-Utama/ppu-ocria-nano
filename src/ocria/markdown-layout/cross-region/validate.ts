@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.21.2, Apache-2.0): validation of a fused zone as a table.
+// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.23.3, Apache-2.0): validation of a fused zone as a table.
 
 import { splitWhitespace } from "../../rust-extra.js";
 import { charCount, f32, trim } from "../../rust.js";

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/blocks.rs (crates-v2.21.2, Apache-2.0): render_pipe_table, escape_html_cell, is_plain_grid, render_html_table.
+// Port of liteparse crates/liteparse/src/markdown_layout/blocks.rs (crates-v2.23.3, Apache-2.0): render_pipe_table, escape_html_cell, is_plain_grid, render_html_table.
 
 import type { Cell, SpanCell } from "../block-types.js";
 import { escapeTableCell } from "../tables/escape.js";
-
-const HTML_SPECIALS = /[&<>\n]/g;
 
 function htmlEscape(c: string): string {
   switch (c) {
@@ -15,8 +13,10 @@ function htmlEscape(c: string): string {
       return "&lt;";
     case ">":
       return "&gt;";
-    default:
+    case "\n":
       return " ";
+    default:
+      return c;
   }
 }
 
@@ -38,10 +38,31 @@ export function renderPipeTable(head: readonly Cell[] | null, body: readonly Cel
 /**
  * Escape a cell for HTML `<td>` content. Markdown specials are deliberately
  * left alone: inside an HTML block they are literal text, and escaping them
- * would surface backslashes in the rendered output.
+ * would surface backslashes in the rendered output. Inline `<u>…</u>` tags and
+ * `~~…~~` strikethrough spans emitted by `decorateTableCells` are rendered as
+ * HTML `<u>…</u>` and `<s>…</s>`.
  */
 export function escapeHtmlCell(s: string): string {
-  return s.replace(HTML_SPECIALS, htmlEscape);
+  let out = "";
+  let inStrike = false;
+  let i = 0;
+  while (i < s.length) {
+    if (s.startsWith("<u>", i)) {
+      out += "<u>";
+      i += 3;
+    } else if (s.startsWith("</u>", i)) {
+      out += "</u>";
+      i += 4;
+    } else if (s.startsWith("~~", i) && (inStrike || s.indexOf("~~", i + 2) >= 0)) {
+      out += inStrike ? "</s>" : "<s>";
+      inStrike = !inStrike;
+      i += 2;
+    } else {
+      out += htmlEscape(s[i]);
+      i += 1;
+    }
+  }
+  return out;
 }
 
 /**

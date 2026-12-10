@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.21.2, Apache-2.0): `classify_page_with_filters`.
+// Port of liteparse crates/liteparse/src/markdown_layout/classify.rs (crates-v2.23.3, Apache-2.0): `classify_page_with_filters`.
 
 import { f32, totalCmp } from "../../rust.js";
 import { NUMERIC_FOOTER_PATH } from "../../projection/xy-cut.js";
@@ -12,7 +12,7 @@ import type { ImageMode } from "../constants.js";
 import { findCrossRegionTableMerge } from "../cross-region/index.js";
 import { detectHorizontalRules } from "../hr/index.js";
 import { isHeaderOrFooter } from "../repetition/index.js";
-import { fixBlock } from "../table-fix/index.js";
+import { decorateTableCells, fixBlock } from "../table-fix/index.js";
 import type { TableRun } from "../tables/types.js";
 import { extractRuleSegments } from "../tables/ruled/index.js";
 import { classifyRegion } from "./classify-region.js";
@@ -27,22 +27,38 @@ function samePath(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-/** Contiguous runs of lines sharing a `region_path` (one xy_cut leaf each), as `[start, end)`. */
-function regionRanges(lines: readonly ProjectedLine[]): Array<[number, number]> {
+/**
+ * Contiguous runs of lines sharing a `region_path` (one xy_cut leaf each), as `[start, end)`.
+ * Adjacent merges may share a path: a run also ends at the edge of a cached cross-region range,
+ * so each validated table slice stays separate and its exact-range cache remains usable.
+ */
+function regionRanges(
+  lines: readonly ProjectedLine[],
+  cached: readonly CachedRuns[]
+): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   let s = 0;
   while (s < lines.length) {
     const path = lines[s].region_path;
     let e = s + 1;
-    while (e < lines.length && samePath(lines[e].region_path, path)) e += 1;
+    while (
+      e < lines.length &&
+      samePath(lines[e].region_path, path) &&
+      !cached.some(([range]) => range.start === e || range.end === e)
+    ) {
+      e += 1;
+    }
     out.push([s, e]);
     s = e;
   }
   return out;
 }
 
-/** The lines after cross-region table merges, with each merge's region path and validated runs. */
-type CrossRegionPass = { lines: ProjectedLine[]; runs: Array<[number[], TableRun[]]> };
+/** A half-open range `[start, end)` of fused lines, with the table runs validated for it. */
+type CachedRuns = [{ start: number; end: number }, TableRun[]];
+
+/** The lines after cross-region table merges, with each merge's exact fused line range and runs. */
+type CrossRegionPass = { lines: ProjectedLine[]; runs: CachedRuns[] };
 
 /**
  * Cross-region table re-merge: when a V-cut sliced a table into sibling
@@ -55,14 +71,32 @@ type CrossRegionPass = { lines: ProjectedLine[]; runs: Array<[number[], TableRun
  */
 function crossRegionMerge(lines: ProjectedLine[], tocPage: boolean): CrossRegionPass {
   let cur = lines;
-  const runs: Array<[number[], TableRun[]]> = [];
+  // Region paths are not unique: separate merges can share an ancestor. The cache is keyed by
+  // the exact fused line range, and each splice shifts the ranges after it.
+  let runs: CachedRuns[] = [];
   for (let n = 0; n < 3; n++) {
     if (tocPage) break;
     const m = findCrossRegionTableMerge(cur);
     if (m === null) break;
-    const mergedPath = m.merged[0].region_path;
-    cur = [...cur.slice(0, m.start), ...m.merged, ...cur.slice(m.end)];
-    runs.push([mergedPath, m.runs]);
+    const mergedStart = m.start + m.before.length;
+    const mergedEnd = mergedStart + m.merged.length;
+    const splicedEnd = mergedEnd + m.after.length;
+    cur = [...cur.slice(0, m.start), ...m.before, ...m.merged, ...m.after, ...cur.slice(m.end)];
+    runs = runs.flatMap(([range, r]): CachedRuns[] => {
+      if (range.end <= m.start) return [[range, r]];
+      // A later merge consumed these rows: its runs replace theirs.
+      if (range.start < m.end) return [];
+      return [
+        [
+          {
+            start: splicedEnd + (range.start - m.end),
+            end: splicedEnd + (range.end - m.end),
+          },
+          r,
+        ],
+      ];
+    });
+    runs.push([{ start: mergedStart, end: mergedEnd }, m.runs]);
   }
   return { lines: cur, runs };
 }
@@ -151,7 +185,7 @@ export function classifyPageWithFilters(
   let cursor = 0;
   const blocks: PositionedBlock[] = [];
 
-  for (const [rstart, rend] of regionRanges(lines)) {
+  for (const [rstart, rend] of regionRanges(lines, cross.runs)) {
     const regionLines = lines.slice(rstart, rend);
 
     // Compute this region's y-extent so we can slot in interruptions that
@@ -180,7 +214,7 @@ export function classifyPageWithFilters(
     }
 
     const regionStart = blocks.length;
-    const pre = cross.runs.find(([path]) => samePath(path, lines[rstart].region_path));
+    const pre = cross.runs.find(([range]) => range.start === rstart && range.end === rend);
     const regionBlocks = classifyRegion(
       regionLines,
       regionInterruptions,
@@ -206,7 +240,10 @@ export function classifyPageWithFilters(
   // Appending here gives the footer its own final paragraph, outside table
   // detection and cross-column paragraph continuation.
   const stitched = stitchRegions(blocks, regionBoundaries);
-  for (const b of stitched) fixBlock(b.block);
+  for (const b of stitched) {
+    fixBlock(b.block);
+    decorateTableCells(b.block, page.text_items);
+  }
   for (const line of footerLines) {
     stitched.push(
       sourcedBlock(

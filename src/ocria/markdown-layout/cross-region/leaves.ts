@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.21.2, Apache-2.0): region-tree leaves and prose gates.
+// Port of liteparse crates/liteparse/src/markdown_layout/cross_region.rs (crates-v2.23.3, Apache-2.0): region-tree leaves and prose gates.
 
-import { f32, totalCmp } from "../../rust.js";
+import { f32, isAlphanumeric, totalCmp } from "../../rust.js";
 import { rectExtend } from "../../types/geometry.js";
 import type { Rect } from "../../types/geometry.js";
 import type { ProjectedLine } from "../../types/page.js";
 import { lineItemsInReadingOrder, splitCells } from "../tables/borderless/index.js";
 import {
+  CR_CODE_LEAF_MIN_DIGIT_FRAC,
   CR_PROSE_MAX_MULTI_CELL_FRAC,
   CR_PROSE_MIN_LINES,
   CR_PROSE_VFILL,
@@ -118,6 +119,22 @@ export function sideProseMetrics(
     sumH = f32(sumH + l.bbox.height);
   }
   return [f32(medWidth / sideWidth), f32(sumH / Math.max(f32(y1 - y0), 1.0))];
+}
+
+/** A leaf of codes or values: digits on every line and a large share of digits overall. */
+export function isCodeLeaf(lines: readonly ProjectedLine[]): boolean {
+  if (!lines.every((l) => /[0-9]/.test(l.text))) return false;
+  let digits = 0;
+  let alnum = 0;
+  for (const l of lines) {
+    for (const c of l.text) {
+      if (isAlphanumeric(c)) {
+        alnum += 1;
+        if (c >= "0" && c <= "9") digits += 1;
+      }
+    }
+  }
+  return digits >= f32(CR_CODE_LEAF_MIN_DIGIT_FRAC * f32(alnum));
 }
 
 /**

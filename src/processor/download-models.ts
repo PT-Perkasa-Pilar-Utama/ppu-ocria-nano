@@ -20,7 +20,7 @@ export async function downloadModels(
   const loader = new ModelLoader(new NodePlatformProvider(options.verbose), {}, log);
   // SAFETY: Object.keys of a Record<ModelFile, _> lists exactly its ModelFile keys.
   for (const file of Object.keys(MODEL_FILES) as ModelFile[]) {
-    if (file === "layout" && options.layout === false) continue;
+    if ((file === "layout" || file === "layoutAxial") && options.layout === false) continue;
     await loader.bytes(file);
   }
 }

@@ -9,4 +9,4 @@
 import { downloadModels } from "../src/processor/download-models.js";
 
 await downloadModels();
-console.log("Model cache warmed (OCRia-nano-1 v1.0.0).");
+console.log("Model cache warmed (OCRia-nano v1.5.0).");

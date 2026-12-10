@@ -19,6 +19,11 @@ export type Page = {
   page_number: number;
   /** Tilt (degrees) the OCR merge removed from this page's OCR items. */
   ocr_deskew?: number | null;
+  /**
+   * Clockwise quarter-turns (0..=3) applied to bring a wholly rotated page upright for
+   * extraction and layout; `rotateBackOcrDeskew` turns the output boxes back. Absent means 0.
+   */
+  auto_upright_turns?: number;
   /** The document's `/PageLabels` entry for this page. */
   page_label?: string | null;
   page_width: number;
@@ -92,4 +97,6 @@ export type ParsedPage = {
   blocks?: LayoutBlock[] | null;
   /** Tilt carried from `Page.ocr_deskew` until the boxes are rotated back. */
   ocr_deskew?: number | null;
+  /** Quarter-turns carried from `Page.auto_upright_turns` until the boxes are rotated back. */
+  auto_upright_turns?: number;
 };

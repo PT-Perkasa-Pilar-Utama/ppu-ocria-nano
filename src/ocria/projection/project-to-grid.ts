@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): project_to_grid.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): project_to_grid.
 
 // Upstream records per-item signals in a thread-local `PROJ_DUMP` when signal
 // collection is on. This port takes an explicit `dump` array instead: pass one
@@ -47,12 +47,16 @@ import type { LineRange } from "./anchors.js";
 const isDotsOnly = (text: string): boolean =>
   chars(text).every((c) => c === "." || c === "·" || c === "•");
 
+// A lone `•` is a list bullet, not leader residue: leader-heavy forms (IRS 1040) otherwise lose
+// every bullet along with the leaders.
+const isLeaderResidue = (text: string): boolean => text !== "•" && isDotsOnly(text);
+
 /** Filter out items that are purely dots (a dot leader flood), then round sizes to whole points. */
 function prepareBoxes(boxes: ProjectedTextItem[]): ProjectedTextItem[] {
   const dotCount = boxes.filter((b) => isDotsOnly(b.item.text)).length;
   const kept =
     dotCount > 100 && dotCount > boxes.length * 0.05
-      ? boxes.filter((b) => !isDotsOnly(b.item.text))
+      ? boxes.filter((b) => !isLeaderResidue(b.item.text))
       : boxes;
   for (const b of kept) {
     b.item.width = roundF32(b.item.width);
@@ -178,6 +182,12 @@ function flattenLines(ctx: GridCtx, dump: ProjDumpItem[] | undefined): Projected
         cc: m.center_count,
         px: m.projected_x,
         faint: item.item.ocr_faint,
+        words: item.item.words.map((w): [number, number, string] => [
+          w.x,
+          f32(w.x + w.width),
+          w.text,
+        ]),
+        ocr: item.item.confidence != null,
       });
       item.force_unsnapped = m.force_unsnapped;
       item.num_spaces = m.should_space;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): project_to_grid state.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): project_to_grid state.
 
 import type { ForwardAnchors } from "./anchors.js";
 import type { BoxMeta } from "./flowing.js";
@@ -41,4 +41,7 @@ export type ProjDumpItem = {
   cc: number;
   px: number;
   faint: boolean;
+  /** Word boxes as (x0, x1, text), for the table model's units on OCR pages. */
+  words: Array<[number, number, string]>;
+  ocr: boolean;
 };

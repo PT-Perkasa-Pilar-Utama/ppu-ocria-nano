@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): the public projection stages.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): the public projection stages.
 
 // Upstream collects each page's projection signals in a thread-local that the
 // caller switches on with `collect_signals(true)` and drains with
@@ -103,6 +103,10 @@ function projectPage(
     // whole-document signals) to run.
     blocks: null,
     ocr_deskew: page.ocr_deskew,
+    // serde skips zero
+    ...((page.auto_upright_turns ?? 0) !== 0
+      ? { auto_upright_turns: page.auto_upright_turns }
+      : {}),
   };
 }
 

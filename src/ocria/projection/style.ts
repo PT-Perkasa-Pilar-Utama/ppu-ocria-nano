@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of the font-style predicates in liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0).
+// Port of the font-style predicates in liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0).
 
 import type { TextItem } from "../types/text-item.js";
 
@@ -24,20 +24,38 @@ const MONO_NAME_HINTS = [
   "Fira Code",
 ];
 
+/**
+ * Bold faces whose names never say so: URW's TeX Times / Palatino cuts end in `-Medi` /
+ * `-MediItal` (`NimbusRomNo9L-Medi`, not `-Medium`), Computer Modern / cm-super bold extended are
+ * `CMBX10`, `CMSSBX10`, `SFBX1000`.
+ */
+export function texBoldName(name: string): boolean {
+  const at = name.lastIndexOf("+");
+  const base = at < 0 ? name : name.slice(at + 1);
+  return (
+    base.endsWith("-Medi") ||
+    base.endsWith("-MediItal") ||
+    ["CMBX", "CMSSBX", "SFBX"].some((p) => base.startsWith(p))
+  );
+}
+
 function nameContainsAny(name: string, hints: readonly string[]): boolean {
   return hints.some((h) => name.includes(h));
 }
 
-/** Bold from a font's flags (ForceBold), weight (600+) or name. */
+/**
+ * Bold from a font's flags (ForceBold) or name. Not from its weight: PDFium derives that from the
+ * descriptor's StemV alone, which marks regular faces bold ("Times-Roman" at 740, a "Calibri"
+ * subset at 640, "F3" at 4220). `_weight` stays for the Rust signature.
+ */
 export function fontIsBold(
   name: string | null | undefined,
-  weight: number | null | undefined,
+  _weight: number | null | undefined,
   flags: number | null | undefined
 ): boolean {
   return (
     (flags != null && (flags & PDF_FONT_FLAG_FORCE_BOLD) !== 0) ||
-    (weight != null && weight >= 600) ||
-    (name != null && nameContainsAny(name, BOLD_NAME_HINTS))
+    (name != null && (nameContainsAny(name, BOLD_NAME_HINTS) || texBoldName(name)))
   );
 }
 

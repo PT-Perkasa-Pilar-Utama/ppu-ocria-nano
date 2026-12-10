@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): column-start histogram cut.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): column-start histogram cut.
 
 import { asUsize, f32, totalCmp } from "../rust.js";
 import type { Rect } from "../types/geometry.js";
@@ -109,6 +109,8 @@ function classifyRawPeaks(
 type BandStats = {
   coveredSum: number[];
   bandCount: number[];
+  /** Bands a column's text fills (wrapped prose lines reach the next column's start). */
+  fullBands: number[];
   /** Bands where everything in the column is display math or an equation number. */
   mathBands: number[];
   /** `mathBands` plus formula fragments the math pass left as text. */
@@ -127,6 +129,7 @@ function measureBands(
   const stats: BandStats = {
     coveredSum: zeros(n),
     bandCount: zeros(n),
+    fullBands: zeros(n),
     mathBands: zeros(n),
     formulaBands: zeros(n),
   };
@@ -155,10 +158,10 @@ function measureBands(
       if (hiX[c] > loX[c]) {
         const colW = c + 1 < n ? f32(peaks[c + 1][0] - peaks[c][0]) : f32(maxX - peaks[c][0]);
         if (colW > 1.0) {
-          stats.coveredSum[c] = f32(
-            stats.coveredSum[c] + Math.min(f32(f32(hiX[c] - loX[c]) / colW), 1.0)
-          );
+          const cover = Math.min(f32(f32(hiX[c] - loX[c]) / colW), 1.0);
+          stats.coveredSum[c] = f32(stats.coveredSum[c] + cover);
           stats.bandCount[c] += 1;
+          if (cover >= f32(0.85)) stats.fullBands[c] += 1;
           if (allMath[c]) stats.mathBands[c] += 1;
           if (allFormula[c]) stats.formulaBands[c] += 1;
         }
@@ -211,7 +214,7 @@ function fillGate(
 ): Peak[] | null {
   let peaks = [...peaksIn];
   let n = peaks.length;
-  const { coveredSum, bandCount, mathBands, formulaBands } = measureBands(
+  const { coveredSum, bandCount, fullBands, mathBands, formulaBands } = measureBands(
     items,
     starts,
     peaks,
@@ -258,7 +261,13 @@ function fillGate(
     flag.tabular = true;
     return null;
   }
-  if (Number.isFinite(avgFill) && avgFill < XY_COLUMN_MIN_FILL) {
+  // Two columns of wrapped prose with many short lines (legal notices, forms in prose:
+  // "A.- TITULAR" between paragraphs) average a table's fill, but a table column's cells
+  // rarely run the full slot width, line after line, as wrapped text does in both. The Rust
+  // indexes the band tallies by position even after a phantom column was dropped; so does this.
+  const wrapped =
+    n === 2 && [0, 1].every((c) => fullBands[c] >= 2 && fullBands[c] * 10 >= bandCount[c]);
+  if (!wrapped && Number.isFinite(avgFill) && avgFill < XY_COLUMN_MIN_FILL) {
     flag.tabular = true;
     return null;
   }

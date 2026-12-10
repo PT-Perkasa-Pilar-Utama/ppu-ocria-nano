@@ -7,6 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { fontIsBold, texBoldName } from "../../src/ocria/projection/style.js";
 import {
   markScriptItems,
   recordStylePiece,
@@ -194,5 +195,36 @@ describe("sameEmphasis and recordStylePiece", () => {
     recordStylePiece(prev, next, " ");
     expect(prev.style_pieces.map((p) => p.text)).toEqual(["a", "b", "c"]);
     expect(prev.style_pieces[1]).not.toBe(next.style_pieces[0]);
+  });
+});
+
+describe("fontIsBold", () => {
+  test("a font weight alone does not make a face bold", () => {
+    // PDFium derives the weight from StemV, which marks "Times-Roman" at 740 and "F3" at 4220.
+    expect(fontIsBold("Times-Roman", 740, 0)).toBe(false);
+    expect(fontIsBold("F3", 4220, null)).toBe(false);
+    expect(fontIsBold("ABCDEF+Calibri", 640, null)).toBe(false);
+  });
+
+  test("ForceBold flags and bold names do", () => {
+    expect(fontIsBold("F1", null, 262144)).toBe(true);
+    expect(fontIsBold("Arial-BoldMT", null, null)).toBe(true);
+    expect(fontIsBold(null, null, null)).toBe(false);
+  });
+
+  test("TeX bold cuts are recognised by name", () => {
+    for (const name of [
+      "NimbusRomNo9L-Medi",
+      "NimbusRomNo9L-MediItal",
+      "ABCDEF+CMBX10",
+      "CMSSBX10",
+      "SFBX1000",
+    ]) {
+      expect(texBoldName(name)).toBe(true);
+      expect(fontIsBold(name, null, null)).toBe(true);
+    }
+    for (const name of ["NimbusRomNo9L-Regu", "CMR10", "ABCDEF+NimbusRomNo9L-Medium", "XCMBX10"]) {
+      expect(texBoldName(name)).toBe(false);
+    }
   });
 });

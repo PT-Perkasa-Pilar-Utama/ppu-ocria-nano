@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): XY-cut entry point and footer detection.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): XY-cut entry point and footer detection.
 
-import { f32, trim } from "../rust.js";
+import { isRtlChar } from "../bidi.js";
+import { f32, isAlphabetic, trim } from "../rust.js";
 import type { Rect, Region } from "../types/geometry.js";
 import type { ProjectedTextItem } from "./types.js";
 import { xyMedianLineHeight, xyRootBbox } from "./xy-bbox.js";
@@ -87,5 +88,32 @@ export function xyCut(
   }
   const bbox = xyRootBbox(items, all, pageWidth, pageHeight);
   const medianH = xyMedianLineHeight(items, all);
-  return xyCutRec(items, all, bbox, 0, false, medianH, figures);
+  const region = xyCutRec(items, all, bbox, 0, false, medianH, figures);
+  if (isRtlPage(items, all)) rtlColumnOrder(region);
+  return region;
+}
+
+/** More than twice as many right-to-left letters as other letters. */
+function isRtlPage(items: readonly ProjectedTextItem[], all: readonly number[]): boolean {
+  let rtl = 0;
+  let ltr = 0;
+  for (const i of all) {
+    for (const c of items[i].item.text) {
+      if (!isAlphabetic(c)) continue;
+      if (isRtlChar(c)) rtl += 1;
+      else ltr += 1;
+    }
+  }
+  return rtl > 2 * ltr;
+}
+
+/**
+ * An Arabic / Hebrew page reads its columns right to left: the right column of a vertical cut
+ * comes first (a two-column poem read its left column first).
+ */
+function rtlColumnOrder(region: Region): void {
+  if (!("Split" in region.kind)) return;
+  const { axis, children } = region.kind.Split;
+  if (axis === "Vertical") children.reverse();
+  for (const c of children) rtlColumnOrder(c);
 }

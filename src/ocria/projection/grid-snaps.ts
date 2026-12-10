@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): snap resolution and spacing hints.
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): snap resolution and spacing hints.
 
 import { charCount, f32, totalCmp } from "../rust.js";
 import type { LineRange } from "./anchors.js";
@@ -135,17 +135,32 @@ export function unsnapRightColumnLeftItems(
     info.set(key, [members.length, rightSnapped]);
   }
 
+  // The fixup's target: a left-only item in a right-column anchor group whose members are
+  // mostly right-snapped.
+  const isTarget = (m: BoxMeta): boolean => {
+    if (m.snap !== "Left") return false;
+    // Only fix items with no right anchor (short lines)
+    if (m.right_anchor !== null) return false;
+    if (m.left_anchor === null) return false;
+    // Only apply to items past the page midpoint (right column)
+    if (m.left_anchor < pageMidKey) return false;
+    const [total, rightSnapped] = info.get(m.left_anchor) ?? [0, 0];
+    // Require a meaningful group where most members are right-snapped
+    return total >= 4 && rightSnapped / total >= 0.5;
+  };
+
   for (let li = block.start; li < block.end; li++) {
-    for (const m of meta[li]) {
-      if (m.snap !== "Left") continue;
-      // Only fix items with no right anchor (short lines)
-      if (m.right_anchor !== null) continue;
-      if (m.left_anchor === null) continue;
-      // Only apply to items past the page midpoint (right column)
-      if (m.left_anchor < pageMidKey) continue;
-      const [total, rightSnapped] = info.get(m.left_anchor) ?? [0, 0];
-      // Require a meaningful group where most members are right-snapped
-      if (total < 4 || rightSnapped / total < 0.5) continue;
+    // A force-unsnapped item is rendered only after every snapped item, so a snapped item
+    // later on its line would be written first and push it to the end of the line
+    // ("Hong Kong" -> "Kong Hong"). Walk the line right to left and only unsnap items that
+    // no snapped item follows: the short right-column lines the fixup is for.
+    let laterSnapped = false;
+    for (let bi = meta[li].length - 1; bi >= 0; bi--) {
+      const m = meta[li][bi];
+      if (laterSnapped || !isTarget(m)) {
+        laterSnapped ||= m.snap !== null;
+        continue;
+      }
       m.snap = null;
       m.left_anchor = null;
       m.force_unsnapped = true;

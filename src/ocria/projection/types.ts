@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of ProjectedTextItem in liteparse crates/liteparse/src/types.rs (crates-v2.21.2, Apache-2.0).
+// Port of ProjectedTextItem in liteparse crates/liteparse/src/types.rs (crates-v2.23.3, Apache-2.0).
 
 import type { Anchor, Snap } from "../types/geometry.js";
 import type { TextItem } from "../types/text-item.js";

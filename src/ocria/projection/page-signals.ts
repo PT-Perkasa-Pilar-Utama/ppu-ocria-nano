@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.21.2, Apache-2.0): dump_projection (signals half).
+// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0): dump_projection (signals half).
 
 // Upstream's `dump_projection` also appends one JSON line per page to the file
 // `LITEPARSE_PROJECTION_DUMP` names in debug builds. That file output is a
@@ -42,6 +42,8 @@ export function buildPageSignals(
       snap: r.snap === "" ? " " : r.snap,
       block: r.block,
       faint: r.faint,
+      words: r.words,
+      ocr: r.ocr,
     })),
     leaves: leafItems,
   };

@@ -249,3 +249,38 @@ describe("canonical_rotation", () => {
     expect(canonicalRotation(357)).toBe(357);
   });
 });
+
+describe("projection page fields", () => {
+  test("auto_upright_turns reaches the projected page only when it is not zero", () => {
+    expect("auto_upright_turns" in projectPagesToGrid([pageOf([])])[0]).toBe(false);
+    expect(
+      "auto_upright_turns" in projectPagesToGrid([{ ...pageOf([]), auto_upright_turns: 0 }])[0]
+    ).toBe(false);
+    expect(
+      projectPagesToGrid([{ ...pageOf([]), auto_upright_turns: 3 }])[0].auto_upright_turns
+    ).toBe(3);
+  });
+
+  test("signals carry each item's word boxes and its OCR flag", () => {
+    const read = textItem({
+      text: "two words",
+      x: f32(10),
+      y: f32(10),
+      width: f32(60),
+      height: f32(10),
+      confidence: 0.9,
+      words: [
+        { text: "two", x: f32(10), y: f32(10), width: f32(20), height: f32(10) },
+        { text: "words", x: f32(35), y: f32(10), width: f32(35), height: f32(10) },
+      ],
+    });
+    const signals = new Map<number, ProjSignals>();
+    projectPagesToGrid([pageOf([read])], signals);
+    const item = signals.get(1)?.items[0];
+    expect(item?.ocr).toBe(true);
+    expect(item?.words).toEqual([
+      [10, 30, "two"],
+      [35, 70, "words"],
+    ]);
+  });
+});

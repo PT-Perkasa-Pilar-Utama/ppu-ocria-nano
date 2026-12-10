@@ -2,8 +2,8 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // The full-pipeline goldens in tests/fixtures/golden/parse: LiteParse
-// crates-v2.21.2 parsing each fixture page with ocria-nano OCR on the page
-// image, LayoutNet from tablenet.onnx and markdown output, with each stage's
+// crates-v2.23.3 parsing each fixture page with ocria-nano OCR on the page
+// image, LayoutNet from tablenet.onnx (with its axial grid head) and markdown output, with each stage's
 // value recorded (see scripts/golden/README.md). Stage values are serde JSON
 // of the Rust types; the loaders below fill `#[serde(default)]` fields as
 // Rust's Deserialize does, and `canon` makes two values comparable.

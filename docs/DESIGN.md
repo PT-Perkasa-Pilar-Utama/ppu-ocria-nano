@@ -7,7 +7,7 @@ with, and how data flows through it. It complements the API reference in the
 ## What it is
 
 ppu-ocria-nano is a library (with an optional CLI and HTTP service) that runs
-LlamaIndex's OCRia-nano-1 models as LiteParse runs them. A developer imports
+LlamaIndex's OCRia-nano models as LiteParse runs them. A developer imports
 it into their own Node, Bun, Deno, browser or React Native code and calls it
 in-process. Inference runs locally through ONNX Runtime. The library does not
 phone home; the only outbound traffic is the one-time model download (or
@@ -49,7 +49,7 @@ A CLI ships as the package `bin` (`npx ppu-ocria-nano ...`), and
 ## Components
 
 - **`src/ocria/`** is the platform-free pipeline, a line-by-line port of
-  LiteParse `crates/liteparse/src` at tag `crates-v2.21.2`: one folder per
+  LiteParse `crates/liteparse/src` at tag `crates-v2.23.3`: one folder per
   Rust file (`ocr/` for the ocria-nano engine, `ocr-merge/`, `projection/`,
   `table-model/`, `resegment/`, `markdown-layout/`, `layout/`, `stages/`,
   `output/`) and `pipeline/parse-image.ts`, which composes them as

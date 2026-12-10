@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
-// Assemble the Hugging Face mirror folder: download the pinned v1.0.0 files
+// Assemble the Hugging Face mirror folder: download the pinned release files
 // from LlamaIndex's repository, check each against its pin, and add the
 // upstream LICENSE and the mirror's model card. Upload the folder yourself:
 //

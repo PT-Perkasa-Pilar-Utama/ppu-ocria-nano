@@ -1,7 +1,7 @@
 # License status
 
 > **Subject to change.** This page records where this project stands on the
-> license of the OCRia-nano-1 model files. It changes when LlamaIndex
+> license of the OCRia-nano model files. It changes when LlamaIndex
 > contacts us or changes its license. Last updated: 2026-11-25.
 >
 > This page is not legal advice. Read the license yourself before you use the
@@ -9,11 +9,11 @@
 
 ## Two licenses apply
 
-| Part                                                       | Owner                  | License                                                 |
-| ---------------------------------------------------------- | ---------------------- | ------------------------------------------------------- |
-| The code in this repository                                | PT Perkasa Pilar Utama | Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE) |
-| The ported LiteParse code                                  | LlamaIndex, Inc.       | Apache-2.0                                              |
-| The OCRia-nano-1 models, character sets and metadata files | LlamaIndex, Inc.       | OCRia-nano-1 license (modified AI Pubs Open RAIL-M)     |
+| Part                                                     | Owner                  | License                                                 |
+| -------------------------------------------------------- | ---------------------- | ------------------------------------------------------- |
+| The code in this repository                              | PT Perkasa Pilar Utama | Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE) |
+| The ported LiteParse code                                | LlamaIndex, Inc.       | Apache-2.0                                              |
+| The OCRia-nano models, character sets and metadata files | LlamaIndex, Inc.       | OCRia-nano-1 license (modified AI Pubs Open RAIL-M)     |
 
 The Apache-2.0 license of the code does not cover the model files. The
 library cannot run without them, so the OCRia-nano-1 license applies to every
@@ -64,16 +64,16 @@ For uses the license restricts, contact LlamaIndex at
 ## What this project does with the models
 
 - **Default download.** The library downloads the files from LlamaIndex's own
-  repository, [llamaindex/OCRia-nano-1](https://huggingface.co/llamaindex/OCRia-nano-1),
-  pinned to commit `11f092be242844361666e8bac97da168b0f4a299` (tag v1.0.0),
+  repository, [llamaindex/OCRia-nano](https://huggingface.co/llamaindex/OCRia-nano),
+  pinned to commit `9e074d140b17716aa81dc697c2836726a62e0848` (tag v1.5.0),
   and checks each file's size and SHA-256 against the values LiteParse
-  crates-v2.21.2 pins.
+  crates-v2.23.3 pins.
 - **No model files in the package or the repository.** The npm and JSR
   packages and this repository contain the code only. The test goldens hold
   stage outputs, not model files, character sets or metadata.
 - **Mirror.** The Hugging Face repository
   [snowfluke/ppu-ocria-nano-models](https://huggingface.co/snowfluke/ppu-ocria-nano-models)
-  holds unmodified copies of the v1.0.0 files in `v1.0.0/`, with LlamaIndex's
+  holds unmodified copies of the v1.5.0 files in `v1.5.0/`, with LlamaIndex's
   license and attribution. The library reads it only when the download from
   LlamaIndex fails, and checks the same pins.
 - **REST server image.** The Dockerfiles in [apps/serve](apps/serve) download

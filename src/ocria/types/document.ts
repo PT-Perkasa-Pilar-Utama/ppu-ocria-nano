@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/types.rs (crates-v2.21.2, Apache-2.0): document-level types.
+// Port of liteparse crates/liteparse/src/types.rs (crates-v2.23.3, Apache-2.0): document-level types.
 
 import type { Rect } from "./geometry.js";
 

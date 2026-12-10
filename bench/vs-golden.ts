@@ -1,4 +1,4 @@
-// ppu-ocria-nano against LiteParse (crates-v2.21.2, same models): speed, memory
+// ppu-ocria-nano against LiteParse (crates-v2.23.3, same models): speed, memory
 // and how close the markdown is to LiteParse's own, on the PNG fixture pages.
 //
 //   bun bench/vs-golden.ts

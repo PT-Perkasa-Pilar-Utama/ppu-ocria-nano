@@ -107,7 +107,7 @@ body:
     attributes:
       label: Models used
       description: Default, a specific URL, or a custom local path?
-      placeholder: "Defaults (llamaindex/OCRia-nano-1 v1.0.0)"
+      placeholder: "Defaults (llamaindex/OCRia-nano v1.5.0)"
 
   - type: textarea
     id: additional

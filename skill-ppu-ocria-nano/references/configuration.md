@@ -7,7 +7,7 @@ in `src/interface.ts`, `src/core/page.ts` and `src/pdf/index.ts`.
 
 | Option               | Type             | Default                | Effect                                                              |
 | -------------------- | ---------------- | ---------------------- | ------------------------------------------------------------------- |
-| `models`             | `ModelSources`   | pinned v1.0.0 release  | per-file sources, see below                                         |
+| `models`             | `ModelSources`   | pinned v1.5.0 release  | per-file sources, see below                                         |
 | `layout`             | `boolean`        | `true`                 | run LayoutNet; `false` uses LiteParse's heuristic tables and blocks |
 | `keepHeadersFooters` | `boolean`        | `false`                | keep page headers and footers in the markdown                       |
 | `session`            | `SessionOptions` | CPU (Node), WASM (web) | ONNX Runtime session options for every model                        |

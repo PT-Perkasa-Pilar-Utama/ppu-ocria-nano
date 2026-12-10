@@ -6,7 +6,7 @@
  * `--help`, and to stderr (followed by a non-zero exit) on usage errors.
  */
 
-export const USAGE = `ppu-ocria-nano - OCRia-nano-1 on the command line
+export const USAGE = `ppu-ocria-nano - OCRia-nano on the command line
 
 Usage:
   ppu-ocria-nano <command> [args] [flags]
@@ -47,6 +47,6 @@ Examples:
   ppu-ocria-nano convert report.pdf --format json --pretty
   ppu-ocria-nano detect receipt.jpg
 
-The model files are LlamaIndex's (https://huggingface.co/llamaindex/OCRia-nano-1),
+The model files are LlamaIndex's (https://huggingface.co/llamaindex/OCRia-nano),
 under the OCRia-nano-1 license with use restrictions.
 `;

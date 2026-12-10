@@ -155,8 +155,7 @@ Ported lines of the new code that no test reaches (`bun test --coverage tests/oc
 directly, the branch needs a page the layout model ran on and vetoed), `classify-page.ts` 88-97, `table-fix/decorate.ts` 68,
 `render-blocks.ts` 75-76. The older uncovered list below predates this sync and its line numbers have moved.
 
-Tests (`bun test tests/ocria/markdown-layout`): 402 pass, 1 fail. The failure is the golden test `structured > layout.input
-and layout.signals to layout.blocks`; it compares against v2.21.2 goldens until the new goldens land.
+Tests (`bun test tests/ocria/markdown-layout`): 403 pass, 0 fail against the v2.23.3 goldens.
 
 ## Worker sections
 

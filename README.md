@@ -2,7 +2,7 @@
 
 [![NPM](https://img.shields.io/npm/dw/ppu-ocria-nano)](https://www.npmjs.com/package/ppu-ocria-nano) [![npm version](https://img.shields.io/npm/v/ppu-ocria-nano)](https://www.npmjs.com/package/ppu-ocria-nano) [![JSR](https://jsr.io/badges/@snowfluke/ppu-ocria-nano)](https://jsr.io/@snowfluke/ppu-ocria-nano) [![License: Apache-2.0](https://img.shields.io/npm/l/ppu-ocria-nano)](./LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano/badge)](https://scorecard.dev/viewer/?uri=github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano)
 
-OCRia-nano-1 in TypeScript. You pass an image or a PDF and get markdown, plain text, text boxes and layout blocks back. [OCRia-nano-1](https://www.llamaindex.ai/blog/introducing-ocria-nano-1) by LlamaIndex is seven small ONNX models (8.1M parameters in total): a line detector, a script router, four line recognizers and LayoutNet, a table and layout model. This package runs them as [LiteParse](https://github.com/run-llama/liteparse) runs them, through a line-by-line TypeScript port of LiteParse's pipeline, on ONNX Runtime in Node.js, Bun, Deno, browsers, web workers and React Native.
+OCRia-nano in TypeScript. You pass an image or a PDF and get markdown, plain text, text boxes and layout blocks back. [OCRia-nano 1.5](https://www.llamaindex.ai/blog/introducing-ocria-nano-1-5) by LlamaIndex is seven small ONNX models and a table grid head (32M parameters in total): a line detector, a script router, four line recognizers and LayoutNet, a table and layout model. This package runs them as [LiteParse](https://github.com/run-llama/liteparse) runs them, through a line-by-line TypeScript port of LiteParse's pipeline, on ONNX Runtime in Node.js, Bun, Deno, browsers, web workers and React Native.
 
 Need an HTTP service? See [apps/serve](apps/serve/README.md). Need a CLI? See [Command Line](#command-line). Are you an AI agent? The `skill-ppu-ocria-nano` folder teaches the API.
 
@@ -56,8 +56,8 @@ await service.destroy();
 ## What It Does
 
 - **The whole page.** One `convert()` call detects lines, routes each line to its script's recognizer (Latin, CJK, Arabic and Hebrew, or about 17 other scripts), turns sideways and upside-down pages, removes small tilts, finds tables with LayoutNet, and writes markdown with headings, lists, tables and code.
-- **The same output as LiteParse.** For every test page, each stage gives the values LiteParse 2.21.2 computes, and an image's markdown is identical.
-- **Small.** About 1.5 MB of OCR models load at start, plus 17 MB for LayoutNet. The CJK, RTL and world recognizers (2.8 to 5.1 MB each) load on the first line that needs them.
+- **The same output as LiteParse.** For every test image and PDF, each stage gives the values LiteParse 2.23.3 computes, and the markdown is identical.
+- **Small.** About 7 MB of OCR models load at start, plus 27 MB for LayoutNet. The CJK, RTL and world recognizers (4.7 to 11 MB each) load on the first line that needs them.
 - **Every stage public.** `detect()` and `recognize()` run the OCR stage alone. LiteParse's later stages (OCR merge, projection, LayoutNet, blocks, markdown, JSON and text output) are exported functions you can call on `page.parsed`.
 - **TypeScript**, with full type definitions.
 
@@ -82,7 +82,7 @@ npm install ppu-ocria-nano onnxruntime-node onnxruntime-web
 
 Omit `onnxruntime-node` or `onnxruntime-web` for the target you do not need.
 
-The first `initialize()` downloads the model files from LlamaIndex's Hugging Face repository, pinned to the v1.0.0 commit, and checks each file's size and SHA-256 against the values LiteParse pins. On Node and Bun the files are cached in `~/.cache/ppu-ocria-nano`. When the download from LlamaIndex fails, the library reads the same files from this project's mirror and checks the same pins. `OcriaNanoService.downloadModels()` (or `ppu-ocria-nano download-models`) fetches every file up front, so later runs need no network.
+The first `initialize()` downloads the model files from LlamaIndex's Hugging Face repository, pinned to the v1.5.0 commit, and checks each file's size and SHA-256 against the values LiteParse pins. On Node and Bun the files are cached in `~/.cache/ppu-ocria-nano`. When the download from LlamaIndex fails, the library reads the same files from this project's mirror and checks the same pins. `OcriaNanoService.downloadModels()` (or `ppu-ocria-nano download-models`) fetches every file up front, so later runs need no network.
 
 **When the models download, you accept the OCRia-nano-1 license.** Read [LICENSE-STATUS.md](LICENSE-STATUS.md) first.
 
@@ -264,7 +264,7 @@ worker.postMessage(bytes, [bytes]); // transferred, not copied
 
 ### WebGPU
 
-ONNX Runtime runs on WASM unless you ask for more. The OCRia-nano-1 models are untested on the WebGPU provider, so it is opt-in:
+ONNX Runtime runs on WASM unless you ask for more. The OCRia-nano models are untested on the WebGPU provider, so it is opt-in:
 
 ```ts
 import { OcriaNanoService, getDefaultWebExecutionProviders } from "ppu-ocria-nano/web";
@@ -305,17 +305,20 @@ You need React Native 0.74 or later (Expo SDK 51 or later) and onnxruntime-react
 
 ## Models and Languages
 
-| File             | Role                                    | Size     | Loads                            |
-| ---------------- | --------------------------------------- | -------- | -------------------------------- |
-| `det.onnx`       | text-line detector                      | 0.35 MB  | at start                         |
-| `router.onnx`    | script router, upside-down detection    | 0.16 MB  | at start                         |
-| `rec_latin.onnx` | Latin recognizer (791 characters)       | 0.94 MB  | at start                         |
-| `rec_cjk.onnx`   | Chinese, Japanese and Korean recognizer | 5.08 MB  | on first CJK line                |
-| `rec_rtl.onnx`   | Arabic and Hebrew recognizer            | 2.84 MB  | on first RTL line                |
-| `rec_world.onnx` | recognizer for about 17 other scripts   | 3.91 MB  | on first such line               |
-| `tablenet.onnx`  | LayoutNet: tables, headings, blocks     | 17.18 MB | at start, unless `layout: false` |
+| File                 | Role                                    | Size     | Loads                            |
+| -------------------- | --------------------------------------- | -------- | -------------------------------- |
+| `det.onnx`           | text-line detector                      | 1.84 MB  | at start                         |
+| `router.onnx`        | script router, upside-down detection    | 0.16 MB  | at start                         |
+| `rec_latin.onnx`     | Latin recognizer (818 characters)       | 4.92 MB  | at start                         |
+| `rec_cjk.onnx`       | Chinese, Japanese and Korean recognizer | 5.55 MB  | on first CJK line                |
+| `rec_rtl.onnx`       | Arabic and Hebrew recognizer            | 4.73 MB  | on first RTL line                |
+| `rec_world.onnx`     | recognizer for about 17 other scripts   | 11.05 MB | on first such line               |
+| `tablenet.onnx`      | LayoutNet: tables, headings, blocks     | 25.32 MB | at start, unless `layout: false` |
+| `tablenet_axial.bin` | LayoutNet table grid head               | 1.73 MB  | at start, unless `layout: false` |
 
-Each recognizer comes with a `.charset.json`, and the detector and the RTL recognizer carry small `.meta.json` files. All files total 30.5 MB.
+Each recognizer comes with a `.charset.json` and a small `.meta.json`, and the detector carries a `.meta.json` too. All files total 55.4 MB. On x86-64 processors without VNNI, Node loads `rec_latin.u8.onnx` (4.92 MB) in place of `rec_latin.onnx`: LiteParse does the same, because ONNX Runtime's int8 kernels give different output there. Browsers and React Native cannot read the CPU's features and keep `rec_latin.onnx`.
+
+The table grid head runs in JavaScript, not in ONNX Runtime. A small table takes about 15 ms; the largest table LiteParse allows (110 rows by 48 columns) takes about 5 s.
 
 The model card lists the languages. Two limits show on the test pages: vertical Chinese and Japanese text and pages tilted 30 degrees come out unreadable, in LiteParse as here. The blog notes that the models have no chart model and keep charts as images.
 
@@ -342,7 +345,7 @@ The model card lists the languages. Two limits show on the test pages: vertical 
 
 ## Benchmarks
 
-LlamaIndex reports these scores for OCRia-nano-1 in LiteParse ([model card](https://huggingface.co/llamaindex/OCRia-nano-1)): ParseBench-2 59.2 overall (tables 59.5, layout 72.4), OmniParseBench 74.8, olmOCR-bench 60.9, and 426 ms per page on one CPU core. This package has not re-run those benchmarks. On an Apple Silicon laptop, `convert()` of a 1700 × 2200 pixel page takes 0.6 to 0.75 s with the default ONNX Runtime threads.
+LlamaIndex reports these ParseBench-2 scores for OCRia-nano 1.5 in LiteParse ([blog post](https://www.llamaindex.ai/blog/introducing-ocria-nano-1-5)): text 74.77 (69.49 for OCRia-nano-1) and tables 67.74 (61.42), and 26.4 pages per second on a 16-core machine. This package has not re-run those benchmarks. On an Apple Silicon laptop, `convert()` of a 1700 × 2200 pixel page takes 0.6 to 1.0 s with the default ONNX Runtime threads.
 
 ## Contributing
 
@@ -350,4 +353,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md). Port changes follow [docs/PORTING.md](d
 
 ## License
 
-The code is Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) and includes a port of LiteParse (Apache-2.0, LlamaIndex). The OCRia-nano-1 model files are under the OCRia-nano-1 license, which [LICENSE-STATUS.md](LICENSE-STATUS.md) explains.
+The code is Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) and includes a port of LiteParse (Apache-2.0, LlamaIndex). The OCRia-nano model files are under the OCRia-nano-1 license, which [LICENSE-STATUS.md](LICENSE-STATUS.md) explains.

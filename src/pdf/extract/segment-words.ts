@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): SegmentBuilder::add_word_char and break_word.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): SegmentBuilder::add_word_char and break_word.
 
 import { f32, trim } from "../../ocria/rust.js";
 import type { WordBox } from "../../ocria/types/text-item.js";

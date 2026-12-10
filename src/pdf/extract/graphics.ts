@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): extract_layout_graphics.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): extract_layout_graphics.
 
 import { f32 } from "../../ocria/rust.js";
 import type { GraphicPrimitive, Rect } from "../../ocria/types/geometry.js";
@@ -27,7 +27,10 @@ export function extractLayoutGraphics(paths: readonly PathObject[]): GraphicPrim
         Rect: {
           bbox: rectFToRect(path.bbox),
           fill: path.fill_color ? colorToArgbHex(path.fill_color) : null,
-          stroke: path.stroke_color ? colorToArgbHex(path.stroke_color) : null,
+          // a fill-only path still carries the graphics state's stroke colour (black by default);
+          // recorded as a stroke, every white per-line cell background in a Word table read as a
+          // bordered box and cut one tall row into one row per line
+          stroke: path.is_stroked && path.stroke_color ? colorToArgbHex(path.stroke_color) : null,
         },
       });
     }

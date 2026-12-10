@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Ports the tests of the `#[cfg(test)]` module of liteparse crates/liteparse/src/extract.rs
-// (crates-v2.21.2) that build a PDF in memory and extract it, against src/pdf/extract/pages.ts,
+// (crates-v2.23.3) that build a PDF in memory and extract it, against src/pdf/extract/pages.ts,
 // page-text.ts and the segment files.
 //
 // Not ported, because the subject has no port: `encode_pixels_png_*`, `image_cache_remove_page_*`

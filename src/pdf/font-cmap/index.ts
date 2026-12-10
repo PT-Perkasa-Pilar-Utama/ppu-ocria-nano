@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/font_cmap.rs (crates-v2.21.2, Apache-2.0).
+// Port of liteparse crates/liteparse/src/font_cmap.rs (crates-v2.23.3, Apache-2.0).
 
 // Reverse-cmap recovery: parse an embedded sfnt (TrueType/OpenType) font program's `cmap` table
 // and invert it to a glyph-index to unicode map. Only formats 4, 12, 6 and 0 are parsed.

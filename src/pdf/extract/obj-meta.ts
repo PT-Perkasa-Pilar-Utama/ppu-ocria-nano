@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): ObjTextMeta and ObjMetaCache.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): ObjTextMeta and ObjMetaCache.
 
 // Text metadata that is constant across one text object, captured once and reused by every segment
 // that starts inside it.

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Ports the `SegmentBuilder`, `counts_as_unmapped` and `clamped_vertical_bounds` tests of the
-// `#[cfg(test)]` module of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2) against
+// `#[cfg(test)]` module of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3) against
 // src/pdf/extract/segment-builder.ts, segment-bounds.ts, segment-words.ts and segment-item.ts.
 
 import { describe, expect, test } from "bun:test";

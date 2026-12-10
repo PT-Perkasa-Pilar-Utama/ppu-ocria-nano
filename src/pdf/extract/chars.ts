@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): CharInfoChunks and CharView.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): CharInfoChunks and CharView.
 
 // The wasm build always exports FPDFText_GetCharInfoBatch, so the Rust per-character fallback
 // getters are not ported: a `CharView` here is the batch record.

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 PT Perkasa Pilar Utama
 
 // Ports the dedup tests of the `#[cfg(test)]` module of liteparse crates/liteparse/src/extract.rs
-// (crates-v2.21.2) against src/pdf/extract/dedup.ts.
+// (crates-v2.23.3) against src/pdf/extract/dedup.ts.
 //
 // Not ported: `skip_diagonal_keeps_only_upright_text`, `crop_box_keeps_only_items_fully_inside_region`
 // and `content_filters_noop_without_options`. Their subject, `apply_content_filters`, has no port,

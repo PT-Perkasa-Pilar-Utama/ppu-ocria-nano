@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): SegmentBuilder.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): SegmentBuilder.
 
 import { isRtlChar } from "../../ocria/bidi.js";
 import { f32, isAlphabetic, trim } from "../../ocria/rust.js";
 import type { Font } from "../pdfium/font.js";
-import type { CharInfo, TextPage } from "../pdfium/text-page.js";
+import type { CharInfo } from "../pdfium/text-page.js";
 import type { RectF } from "../pdfium/types.js";
 import type { TextItem } from "../../ocria/types/text-item.js";
 import { hasUnicodeMapError, isGenerated } from "./chars.js";
 import { isBuggyCodepoint } from "./font-flags.js";
-import { adjustAngleForRotation, PI32, toDegrees } from "./misc.js";
+import { isCombiningMark } from "./misc.js";
 import type { ObjTextMeta } from "./obj-meta.js";
-import { clampedVerticalBounds, countsAsUnmapped } from "./segment-bounds.js";
+import type { RunFrame } from "./run-frame.js";
+import { runFrameOf } from "./run-frame.js";
+import { clampedVerticalBounds, countsAsUnmapped, emClampedBounds } from "./segment-bounds.js";
 import { WordTracker } from "./segment-words.js";
 import { segmentItem } from "./segment-item.js";
-import { placeRtlMark } from "./segment-rtl.js";
+import { placeRtlMark, reverseVisualRtl } from "./segment-rtl.js";
 
 const F32_MAX = 3.4028234663852886e38;
 
@@ -54,6 +56,8 @@ export class SegmentBuilder extends WordTracker {
   fontIsEmbedded: boolean = false;
   font: Font | null = null;
   rotationDeg: number = 0;
+  /** Frame the segment's boxes are held in until `flush` (see `RunFrame`). */
+  frame: RunFrame = "Viewport";
   textWidth: number = 0;
   mcid: number | null = null;
   fillColor: string | null = null;
@@ -63,6 +67,10 @@ export class SegmentBuilder extends WordTracker {
   pendingSpaceGenerated: boolean = false;
   hasContent: boolean = false;
   pendingSpace: boolean = false;
+  /** This run was split off a reversed line (see `reversed_run` in page-text.ts). */
+  reversed: boolean = false;
+  /** The indices in the page's `items` of the runs that were. They outlive `reset`. */
+  reversedItems: number[] = [];
   rtlSpans: Array<[number, number, number]> = [];
   /** Set on a run split off at a size step into smaller raised or lowered type: the host segment's `[top, bottom]`. */
   hostBand: [number, number] | null = null;
@@ -76,10 +84,12 @@ export class SegmentBuilder extends WordTracker {
     super(emitWords);
   }
 
-  /** `*self = Self::new(..)`. */
+  /** `*self = Self::new(..)`, keeping `reversedItems`. */
   private reset(): void {
+    const reversedItems = this.reversedItems;
     const fresh = new SegmentBuilder(this.emitWords, this.extractTextMetadata);
     Object.assign(this, fresh);
+    this.reversedItems = reversedItems;
   }
 
   /**
@@ -97,7 +107,7 @@ export class SegmentBuilder extends WordTracker {
     return f32(vpStrict.left - this.lastCharLooseRight);
   }
 
-  private dirIsRtl(c: string): boolean {
+  dirIsRtl(c: string): boolean {
     return this.dirRtl ?? isRtlChar(c);
   }
 
@@ -109,7 +119,17 @@ export class SegmentBuilder extends WordTracker {
   /** Average width of non-space characters: glyph widths when known, else the bbox width. */
   avgCharWidth(): number {
     if (this.charCount === 0) return 5;
-    if (this.textWidth > 0) return f32(this.textWidth / f32(this.charCount));
+    if (this.textWidth > 0) {
+      // `textWidth` is summed from `font.glyphWidth(..., fontSize)`, which is in unscaled text-space
+      // units when the font size is baked into Tm/CTM (`Tf` about 1.0). Scale to viewport points
+      // using the rendered em height when it is materially larger than `fontSize`, matching the
+      // viewport-space `gap` comparisons.
+      const raw = f32(this.textWidth / f32(this.charCount));
+      const emH = Math.max(this.lastCharLooseHeight, Math.abs(f32(this.vpBottom - this.vpTop)));
+      if (this.fontSize > 0 && this.fontSize <= 2.5 && emH > f32(this.fontSize * f32(2.5)))
+        return f32(raw * f32(emH / this.fontSize));
+      return raw;
+    }
     return f32(f32(this.vpRight - this.vpLeft) / f32(this.charCount));
   }
 
@@ -119,11 +139,9 @@ export class SegmentBuilder extends WordTracker {
     vpLoose: RectF,
     vpStrict: RectF,
     baseline: number | null,
-    tp: TextPage,
-    index: number,
     rec: CharInfo,
     recovered: boolean,
-    pageRotation: number,
+    rotationDeg: number,
     meta: ObjTextMeta
   ): void {
     // A run in smaller raised or lowered type keeps its host's band past a space or other break
@@ -150,11 +168,16 @@ export class SegmentBuilder extends WordTracker {
     this.text = c;
     this.rtlSpans = [];
     if (isRtlChar(c)) this.rtlSpans.push([this.text.length, vpLoose.left, vpLoose.right]);
-    // A run's first glyph keeps its loose box even when its metrics are pathological; glyphs joining a run are clamped in `pushChar`.
+    // A run's first glyph keeps its loose box even when its metrics are pathological (clamped to
+    // ink, a lone period or math mark would drop out of the line its neighbours' equally tall
+    // boxes define), unless the box is far taller than the font's em; glyphs joining a run are
+    // clamped in `pushChar` (#486).
+    const em = meta.scaleY === null ? null : Math.abs(f32(meta.fontSize * meta.scaleY));
+    const [effTop, effBottom] = emClampedBounds(vpLoose.top, vpLoose.bottom, em, baseline);
     this.vpLeft = vpLoose.left;
     this.vpRight = vpLoose.right;
-    this.vpTop = vpLoose.top;
-    this.vpBottom = vpLoose.bottom;
+    this.vpTop = effTop;
+    this.vpBottom = effBottom;
     this.lastCharRight = vpStrict.right;
     this.lastCharLooseRight = vpLoose.right;
     this.lastCharLeft = vpStrict.left;
@@ -172,7 +195,12 @@ export class SegmentBuilder extends WordTracker {
     this.pendingSpaceGenerated = false;
     this.words = [];
     this.wordHas = false;
-    this.addWordChar(c, vpLoose);
+    this.addWordChar(c, {
+      left: vpLoose.left,
+      top: effTop,
+      right: vpLoose.right,
+      bottom: effBottom,
+    });
     this.textWidth = 0;
     if (this.extractTextMetadata) this.charCodes = [rec.charCode];
     this.fontIsBuggy = false;
@@ -186,15 +214,9 @@ export class SegmentBuilder extends WordTracker {
     this.fontSize = fs > 0 ? fs : Math.abs(f32(vpLoose.bottom - vpLoose.top));
     this.fontWeight = meta.fontWeight;
 
-    // PDFium's per-char angle ignores the sign of the font size: a negative `Tf` scales glyph space
-    // by -1 on both axes, a 180 degree rotation, so fold the sign back in.
-    const angleRad = tp.angle(index);
-    if (angleRad >= 0) {
-      const visual = meta.fontSize < 0 ? f32(angleRad + PI32) : angleRad;
-      this.rotationDeg = toDegrees(adjustAngleForRotation(visual, pageRotation));
-    } else {
-      this.rotationDeg = 0;
-    }
+    // Angle adjusted for page rotation and the font-size sign (see `charRotationDeg`).
+    this.rotationDeg = rotationDeg;
+    this.frame = runFrameOf(rotationDeg);
 
     // Font object for ascent, descent, glyph widths and buggy detection
     if (meta.font !== null) {
@@ -244,7 +266,13 @@ export class SegmentBuilder extends WordTracker {
     }
     this.text += c;
     if (isRtlChar(c)) this.rtlSpans.push([this.text.length, vpLoose.left, vpLoose.right]);
-    const [effTop, effBottom] = clampedVerticalBounds(vpLoose, vpStrict);
+    const [clampTop, clampBottom] = clampedVerticalBounds(vpLoose, vpStrict);
+    const [effTop, effBottom] = emClampedBounds(
+      clampTop,
+      clampBottom,
+      this.fontHeight === null ? null : Math.abs(this.fontHeight),
+      baseline
+    );
     this.addWordChar(c, {
       left: vpLoose.left,
       top: effTop,
@@ -255,13 +283,20 @@ export class SegmentBuilder extends WordTracker {
     this.vpRight = Math.max(this.vpRight, vpLoose.right);
     this.vpTop = Math.min(this.vpTop, effTop);
     this.vpBottom = Math.max(this.vpBottom, effBottom);
-    this.lastCharRight = vpStrict.right;
-    this.lastCharLooseRight = vpLoose.right;
-    this.lastCharLeft = vpStrict.left;
-    this.lastCharLooseLeft = vpLoose.left;
-    this.lastCharBottom = vpStrict.bottom;
-    this.lastCharBaseline = baseline;
-    this.lastCharLooseHeight = Math.abs(f32(vpLoose.bottom - vpLoose.top));
+    if (isCombiningMark(c)) {
+      // A mark is drawn over its base: the base's line metrics stay, and the next letter's gap is
+      // measured from the base, not from the narrow mark.
+      this.lastCharRight = Math.max(this.lastCharRight, vpStrict.right);
+      this.lastCharLooseRight = Math.max(this.lastCharLooseRight, vpLoose.right);
+    } else {
+      this.lastCharRight = vpStrict.right;
+      this.lastCharLooseRight = vpLoose.right;
+      this.lastCharLeft = vpStrict.left;
+      this.lastCharLooseLeft = vpLoose.left;
+      this.lastCharBottom = vpStrict.bottom;
+      this.lastCharBaseline = baseline;
+      this.lastCharLooseHeight = Math.abs(f32(vpLoose.bottom - vpLoose.top));
+    }
     this.noteDirection(c);
     this.charCount += 1;
     if (this.extractTextMetadata) this.charCodes.push(rec.charCode);
@@ -325,12 +360,15 @@ export class SegmentBuilder extends WordTracker {
   flush(items: TextItem[]): void {
     if (!this.hasContent) return;
     this.breakWord();
+    const itemsBefore = items.length;
     if (this.extractTextMetadata) {
       this.charCodes.push(...this.pendingSpaceCharCodes);
       this.pendingSpaceCharCodes = [];
     }
+    reverseVisualRtl(this);
     const trimmed = trim(this.text);
     if (trimmed !== "") items.push(segmentItem(this, trimmed));
+    if (this.reversed && items.length > itemsBefore) this.reversedItems.push(items.length - 1);
     // `*self = Self::new(..)`: the next segment starts from scratch (last_script included).
     this.reset();
   }

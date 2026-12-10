@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/text_clip.rs (crates-v2.21.2, Apache-2.0): clip geometry helpers.
+// Port of liteparse crates/liteparse/src/text_clip.rs (crates-v2.23.3, Apache-2.0): clip geometry helpers.
 
 import { f32 } from "../../ocria/rust.js";
 import type { RawPathSegment } from "../pdfium/page-object.js";

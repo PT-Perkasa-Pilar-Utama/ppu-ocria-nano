@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): extract_pages_and_images, extract_single_page, extract_page_image_refs.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): extract_pages_and_images, extract_single_page, extract_page_image_refs.
 
 // What is not ported, because `PdfOptions` cannot reach it: annotations, form fields, the structure
 // tree, embedded image bytes, vector graphics and content bounds. `extractPagesAndImages` rejects
@@ -10,7 +10,9 @@
 import type { Page as LitePage } from "../../ocria/types/page.js";
 import type { ImageRef, PageError } from "../../ocria/types/document.js";
 import type { TextItem } from "../../ocria/types/text-item.js";
-import { f32, trim } from "../../ocria/rust.js";
+import { asUsize, f32, isWhitespace, trim } from "../../ocria/rust.js";
+import { remEuclidF32 } from "../../ocria/rust-extra.js";
+import { repairTextItems } from "../encoding-repair/index.js";
 import type { Document } from "../pdfium/document.js";
 import { imageObjects } from "../pdfium/page-images.js";
 import { pageLinks } from "../pdfium/page-links.js";
@@ -21,14 +23,18 @@ import {
   textObjectsOverlap,
 } from "../pdfium/page-widgets.js";
 import type { Page } from "../pdfium/page.js";
+import { roundAway } from "../util.js";
 import { structTree } from "../pdfium/struct-tree.js";
 import type { RectF } from "../pdfium/types.js";
 import type { GlyphResolver } from "../glyph-resolver/index.js";
-import { assignLinks, assignStrikethrough, assignUnderline } from "./annotate.js";
+import { assignLinks } from "./annotate.js";
+import { charFromU32 } from "./chars.js";
+import { assignTextDecorations, hasThinHGraphics } from "./decorations.js";
 import { extractLayoutGraphics } from "./graphics.js";
 import { pageMathItems } from "./math-spans.js";
+import { adjustAngleForRotation, PI32, toDegrees } from "./misc.js";
 import type { ExtractionOutputOptions } from "./options.js";
-import { extractPageTextItems } from "./page-text.js";
+import { extractPageTextItems } from "./page-items.js";
 
 /** Smallest image side kept as an `ImageRef`, in points. */
 const IMAGE_MIN_SIZE_PT = 25;
@@ -99,18 +105,73 @@ type PageExtraction = {
   flattenedFormWidgets: boolean;
 };
 
+/** Fewest non-whitespace glyphs a page needs for its rotation to be judged, and most it samples. */
+const ROTATION_MIN_CHARS = 20;
+const ROTATION_MAX_SAMPLE = 400;
+/** Share of the sampled glyphs that must share one rotation. */
+const ROTATION_SHARE = f32(0.7);
+
+/**
+ * `detect_native_page_rotation`: if >= 70% of the page's non-whitespace native glyphs share one
+ * non-zero visual quarter-turn rotation (90, 180 or 270 degrees), the clockwise quarter turns
+ * (1, 2 or 3) needed to bring the page upright; 0 otherwise.
+ */
+function detectNativePageRotation(page: Page): number {
+  const pageRotation = page.rotation();
+  // Only auto-upright pages that actually carry a non-zero PDF /Rotate; portrait pages (/Rotate 0)
+  // with a sideways landscape table are handled downstream without rotating the whole page.
+  if (pageRotation === 0) return 0;
+  const textPage = page.text();
+  try {
+    const count = textPage.charCount();
+    if (count < ROTATION_MIN_CHARS) return 0;
+    const chars = [0, 0, 0, 0];
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      const u = textPage.unicode(i);
+      const ch = charFromU32(u);
+      if (u <= 0x20 || (ch !== null && isWhitespace(ch))) continue;
+      const angle = textPage.angle(i);
+      if (angle < 0) continue;
+      const visual = textPage.fontSize(i) < 0 ? f32(angle + PI32) : angle;
+      const deg = toDegrees(adjustAngleForRotation(visual, pageRotation));
+      const q = asUsize(roundAway(f32(remEuclidF32(deg, 360) / 90))) % 4;
+      chars[q] += 1;
+      total += 1;
+      if (total >= ROTATION_MAX_SAMPLE) break;
+    }
+    if (total < ROTATION_MIN_CHARS) return 0;
+    // `max_by_key` keeps the last of equal maxima.
+    let q = 0;
+    chars.forEach((n, k) => {
+      if (n >= chars[q]) q = k;
+    });
+    return q !== 0 && chars[q] >= f32(total * ROTATION_SHARE) ? (4 - q) % 4 : 0;
+  } finally {
+    textPage.close();
+  }
+}
+
 /** `extract_single_page`. */
 function extractSinglePage(
   document: Document,
   pageIndex: number,
   pageNumber: number,
-  request: ExtractRequest,
-  documentHasForm: boolean
+  request: ExtractRequest
 ): PageExtraction {
   let page = document.page(pageIndex);
   // The page handle is closed before flattening, which can throw before a new one is loaded.
   let pageOpen = true;
   try {
+    const autoUprightTurns = detectNativePageRotation(page);
+    if (autoUprightTurns !== 0) {
+      // The rotation is written into the open document: every later load of this page sees it.
+      page.setRotation((page.rotation() + autoUprightTurns) % 4);
+      page.close();
+      pageOpen = false;
+      page = document.page(pageIndex);
+      pageOpen = true;
+    }
     const rawWidth = page.width();
     const rawHeight = page.height();
     const viewBox: RectF = page.viewBox() ?? {
@@ -141,37 +202,48 @@ function extractSinglePage(
     const imageRefs = pageImageRefs(page, pageNumber);
     // PDFium's text API reads only the page content stream. Filled form values commonly live in
     // widget appearance streams, so promote only those widget appearances into page content and
-    // reload before text extraction. `widgetRects` is empty for nearly every page: a document
-    // with no AcroForm never reaches the annotation walk.
+    // reload before text extraction. `widgetRects` is empty for nearly every page. Widgets paint
+    // text whether or not the catalog has an /AcroForm: orphan widgets (a form page cut out of its
+    // document, or a broken writer) still render their appearance in every viewer, and can hold
+    // all of a page's body text. The probe is an annotation-count call on pages without
+    // annotations, so it runs on every page.
     let flattenedFormWidgets = false;
-    const widgetRects = documentHasForm ? formWidgetTextRects(page, viewBox) : [];
+    const widgetRects = formWidgetTextRects(page, viewBox);
+    // Per-word boxes are what lets a decoration cover part of an item, so a page with a thin
+    // horizontal line reads them even when the caller did not ask for them.
+    const needDecorWords = !request.output.emit_word_boxes && hasThinHGraphics(graphics);
+    const textOutput = needDecorWords
+      ? { ...request.output, emit_word_boxes: true }
+      : request.output;
     let textItems: TextItem[];
     if (widgetRects.length === 0) {
-      textItems = pageTextItems(page, viewBox, paths, request);
+      textItems = pageTextItems(page, viewBox, paths, request, textOutput);
     } else {
       // PDFium's text layer keeps only one of two runs that start at essentially the same point,
       // so a flattened appearance can suppress page text it lands on. Usually widget rects sit
       // over blank space, and this bounds-only probe says so without the text API; only when a
       // widget covers existing text do we extract twice and put back what was suppressed.
       const before = textObjectsOverlap(page, viewBox, widgetRects)
-        ? pageTextItems(page, viewBox, paths, request)
+        ? pageTextItems(page, viewBox, paths, request, textOutput)
         : null;
       page.close();
       pageOpen = false;
       const flattened = flattenFormWidgets(document, pageIndex);
       page = flattened ?? document.page(pageIndex);
       pageOpen = true;
-      textItems = pageTextItems(page, viewBox, paths, request);
+      textItems = pageTextItems(page, viewBox, paths, request, textOutput);
       if (flattened !== null) {
         flattenedFormWidgets = true;
         if (before !== null) restoreFlattenedOverText(textItems, before, widgetRects);
       }
     }
+    repairTextItems(textItems);
     assignLinks(textItems, links);
-    assignStrikethrough(textItems, graphics);
-    assignUnderline(textItems, graphics);
+    assignTextDecorations(textItems, graphics);
+    if (needDecorWords) for (const item of textItems) item.words = [];
     return {
       page: {
+        ...(autoUprightTurns === 0 ? {} : { auto_upright_turns: autoUprightTurns }),
         page_number: pageNumber,
         page_label: document.pageLabel(pageIndex),
         page_width: pageWidth,
@@ -227,7 +299,8 @@ function pageTextItems(
   page: Page,
   viewBox: RectF,
   paths: ReturnType<typeof pathObjects>,
-  request: ExtractRequest
+  request: ExtractRequest,
+  textOutput: ExtractionOutputOptions
 ): TextItem[] {
   const textPage = page.text();
   try {
@@ -244,7 +317,7 @@ function pageTextItems(
       textPage,
       viewBox,
       request.glyphResolver,
-      request.output,
+      textOutput,
       math.consumed
     );
     items.push(...math.items);
@@ -264,20 +337,12 @@ export function extractPagesAndImages(document: Document, request: ExtractReques
   const pageErrors: PageError[] = [];
   let imageErrorCount = 0;
   const flattenedPageNumbers: number[] = [];
-  // Read at load, not now: an earlier page's flattening drops `/AcroForm` for the whole document.
-  const documentHasForm = document.formTypeAtLoad() !== 0;
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
     const pageNumber = pageIndex + 1;
     if (request.targetPages !== null && !request.targetPages.includes(pageNumber)) continue;
     if (pages.length + pageErrors.length >= request.maxPages) break;
     try {
-      const extraction = extractSinglePage(
-        document,
-        pageIndex,
-        pageNumber,
-        request,
-        documentHasForm
-      );
+      const extraction = extractSinglePage(document, pageIndex, pageNumber, request);
       if (extraction.flattenedFormWidgets) flattenedPageNumbers.push(pageNumber);
       pages.push(extraction.page);
       imageErrorCount += extraction.imageErrorCount;

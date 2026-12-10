@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.21.2, Apache-2.0): dedup_overlapping_items.
+// Port of liteparse crates/liteparse/src/extract.rs (crates-v2.23.3, Apache-2.0): dedup_overlapping_items.
 
 import { f32, remEuclid, trim } from "../../ocria/rust.js";
 import type { TextItem } from "../../ocria/types/text-item.js";

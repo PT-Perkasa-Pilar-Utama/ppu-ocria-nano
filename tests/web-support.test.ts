@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { getPlatform, setPlatform } from "ppu-ocv";
 
-import { MODEL_FILES } from "../src/model-catalogue.js";
+import { MODEL_FILES, RECOGNIZER_FILES } from "../src/model-catalogue.js";
 import type { ModelFile } from "../src/model-catalogue.js";
 import { defaultModelUrl } from "../src/model-catalogue.js";
 import { cachePathFor } from "../src/processor/model-cache.js";
@@ -88,10 +88,16 @@ describe("Web code does not import Node-only modules", () => {
   });
 });
 
-/** Every model file as bytes from the warmed disk cache: a browser cannot read file paths. */
+/**
+ * The model files the web build loads, as bytes from the warmed disk cache: a browser cannot
+ * read file paths. The web platform never asks for the uint8 Latin recognizer, and the cache
+ * holds it only on x86-64 hosts without VNNI.
+ */
 function cachedModelBytes(): Partial<Record<ModelFile, ArrayBuffer>> {
   // SAFETY: Object.keys of a Record<ModelFile, _> lists exactly its ModelFile keys.
-  const roles = Object.keys(MODEL_FILES) as ModelFile[];
+  const roles = (Object.keys(MODEL_FILES) as ModelFile[]).filter(
+    (role) => role !== RECOGNIZER_FILES.latin.modelU8
+  );
   return Object.fromEntries(
     roles.map((role) => {
       const b = readFileSync(cachePathFor(defaultModelUrl(role)));

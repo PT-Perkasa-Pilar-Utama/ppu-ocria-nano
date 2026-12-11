@@ -12,7 +12,7 @@ export function mount(app: Hono<Env>): void {
     "/v1/models",
     describeRoute({
       tags: ["System"],
-      summary: "The pinned OCRia-nano-1 files and the server settings",
+      summary: "The pinned OCRia-nano files and the server settings",
       security: [{ Bearer: [] }],
       responses: { 200: jsonResponse("ok", modelsSchema) },
     }),

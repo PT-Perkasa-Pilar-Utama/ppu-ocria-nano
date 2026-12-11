@@ -40,7 +40,7 @@ Open **http://localhost:8080/docs** for the Scalar API reference.
 
 ## Model license
 
-The OCRia-nano-1 weights, character sets and metadata are LlamaIndex's, under
+The OCRia-nano weights, character sets and metadata are LlamaIndex's, under
 the OCRia-nano-1 license (modified AI Pubs Open RAIL-M), not under this
 project's Apache-2.0 license. The image downloads them at build time from the
 pinned release and checks each file's size and SHA-256. The license counts a
@@ -65,7 +65,7 @@ The library is a building block; this wraps it as a service you'd be comfortable
 | GET    | `/v1/tasks/:id`           | Task status                                                                       |
 | GET    | `/v1/tasks/:id/result`    | Task result (409 until done)                                                      |
 | DELETE | `/v1/tasks/:id`           | Cancel a task                                                                     |
-| GET    | `/v1/models`              | The pinned OCRia-nano-1 files and the server settings                             |
+| GET    | `/v1/models`              | The pinned OCRia-nano files and the server settings                               |
 | GET    | `/health` / `/ready`      | Liveness / readiness (200 once warmed)                                            |
 | GET    | `/metrics`                | Prometheus                                                                        |
 | GET    | `/docs` / `/openapi.json` | Scalar UI / spec                                                                  |
@@ -125,7 +125,7 @@ See [`.env.example`](.env.example) for the full annotated list.
 | `MAX_UPLOAD_BYTES`                                    | `10485760`         | Per image or PDF                                                       |
 | `MAX_BATCH_IMAGES`                                    | `32`               |                                                                        |
 | `EXECUTION_PROVIDERS`                                 | `cpu`              | Comma list, e.g. `cuda,cpu`                                            |
-| `MODEL_DIR`                                           | default download   | A folder with the OCRia-nano-1 files; a missing file still downloads   |
+| `MODEL_DIR`                                           | default download   | A folder with the OCRia-nano files; a missing file still downloads     |
 | `LAYOUT`                                              | `true`             | Run LayoutNet (`tablenet.onnx`, 17 MB) for tables, headings and blocks |
 | `KEEP_HEADERS_FOOTERS`                                | `false`            | Keep page headers and footers in the markdown                          |
 | `PDF_DPI` / `MAX_PDF_PAGES`                           | `250` / `50`       | PDF render resolution for OCR; pages read per PDF                      |

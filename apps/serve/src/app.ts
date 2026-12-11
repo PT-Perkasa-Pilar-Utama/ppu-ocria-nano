@@ -79,7 +79,7 @@ if (config.docsEnabled) {
         openapi: "3.1.0",
         info: {
           title: "ppu-ocria-nano-serve",
-          version: "0.1.4",
+          version: "0.2.0",
           description:
             "REST API serving ppu-ocria-nano. POST an image or a PDF, get markdown, text and layout blocks.",
         },

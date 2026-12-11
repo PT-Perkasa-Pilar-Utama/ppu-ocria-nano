@@ -1,6 +1,6 @@
 {
   "name": "ppu-ocria-nano",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TypeScript SDK for LlamaIndex's OCRia-nano-1 document models: line detection, script routing, recognition (Latin, CJK, Arabic and Hebrew, 17 more scripts), tables, layout blocks, markdown and PDF text layers, ported from LiteParse. Runs on Node.js, Bun, Deno, browsers, web workers and React Native via ONNX Runtime.",
   "keywords": [
     "accurate-ocr",

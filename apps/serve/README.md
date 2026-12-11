@@ -95,12 +95,12 @@ Every JSON response uses a consistent envelope and carries the request id (also 
 // success
 {
   "status": "success",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "metadata": { "id": "<request-id>", "speed": 0.27, "pages": 1 },
   "data": { "pages": [{ "pageNumber": 1, "width": 612, "height": 792, "dpi": 150, "markdown": "...", "text": "...", "items": [ ... ], "blocks": [ ... ] }] }
 }
 // error
-{ "status": "error", "version": "0.1.4", "data": { "message": "...", "requestId": "<request-id>" } }
+{ "status": "error", "version": "0.2.0", "data": { "message": "...", "requestId": "<request-id>" } }
 ```
 
 A page is the library's `Page` without its `parsed` stage value: `items` are the OCR lines (or text-layer runs) with boxes in points, and `blocks` are the layout blocks the markdown is written from. In a settled batch or a stream, a failed item is `{ index, status: "rejected", reason: "<message>" }`.

@@ -2400,7 +2400,7 @@
       } catch (e) {
         console.warn("Local build failed to load:", e);
         console.log("Falling back to CDN...");
-        web = await import("https://cdn.jsdelivr.net/npm/ppu-ocria-nano@0.1.0/web/index.js");
+        web = await import("https://cdn.jsdelivr.net/npm/ppu-ocria-nano@0.2.0/web/index.js");
       }
       const { OcriaNanoService, MODEL_FILES, defaultModelUrl, mirrorModelUrl, verifyModelFile } =
         web;
@@ -2416,7 +2416,7 @@
         } catch (e) {
           console.warn("Local PDF build failed to load:", e);
           try {
-            loaded = await import("https://cdn.jsdelivr.net/npm/ppu-ocria-nano@0.1.0/pdf/index.js");
+            loaded = await import("https://cdn.jsdelivr.net/npm/ppu-ocria-nano@0.2.0/pdf/index.js");
           } catch (cdn) {
             throw new Error(
               `PDF input is not available in this build (${cdn instanceof Error ? cdn.message : cdn})`

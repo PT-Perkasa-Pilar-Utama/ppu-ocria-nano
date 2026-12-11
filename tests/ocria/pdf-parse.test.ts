@@ -26,8 +26,12 @@ const NO_STANDARD_FONTS = new Set(["rtl-text", "scanned", "vertical-text"]);
 
 const exact = (name: string): boolean => HAS_NATIVE_FONTS || NO_STANDARD_FONTS.has(name);
 
-/** Fixtures whose text comes from OCR; exact only on the recording platform (EXACT_OCR). */
-const OCR_TEXT = new Set(["scanned"]);
+/**
+ * Fixtures whose text comes from OCR; exact only on the recording platform (EXACT_OCR).
+ * rotate-90 is sparse native text, so it is OCR'd too: on the golden's render OCR reads one
+ * stray "S", and with pdfium's built-in fonts it reads nothing.
+ */
+const OCR_TEXT = new Set(["scanned", "rotate-90"]);
 const ocrExact = (name: string): boolean => EXACT_OCR || !OCR_TEXT.has(name);
 
 type TableInputs = Array<[number, PageInput]>;

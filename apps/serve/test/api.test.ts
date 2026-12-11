@@ -36,14 +36,14 @@ describe("response envelope + system routes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.status).toBe("success");
-    expect(body.data.version).toBe("1.0.0");
-    expect(body.data.revision).toBe("11f092be242844361666e8bac97da168b0f4a299");
-    expect(body.data.files).toHaveLength(13);
+    expect(body.data.version).toBe("1.5.0");
+    expect(body.data.revision).toBe("9e074d140b17716aa81dc697c2836726a62e0848");
+    expect(body.data.files).toHaveLength(18);
     expect(body.data.files).toContainEqual({
       role: "layout",
       name: "tablenet.onnx",
-      size: 17182635,
-      sha256: "3b913866067d6e43f73a4e4c9c1eace955b7959447043cc39ea1d30e4c552a95",
+      size: 25319221,
+      sha256: "29835cbe0fb30eef1594b255fa474d2bffc261c01439dd6a6c4b8bb38aedfeba",
     });
     expect(body.data.layout).toBe(true);
     expect(body.data.keepHeadersFooters).toBe(false);

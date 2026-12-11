@@ -17,7 +17,12 @@ import {
 } from "./parse-golden.js";
 import { recordedModel, tableCase } from "./table-model-fixtures.js";
 
-describe.each(parseGoldenNames())("%s", (name) => {
+// A page with no text lines (tilted-30.png with the v1.5.0 models) records no table stages.
+const modelPages = parseGoldenNames().filter((name) =>
+  loadParseGolden(name).stages.has("table.raster")
+);
+
+describe.each(modelPages)("%s", (name) => {
   const c = tableCase(name);
   const want = parsedPageFromJson(stage(loadParseGolden(name), "resegment.page"));
 

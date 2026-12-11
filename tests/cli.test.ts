@@ -141,7 +141,7 @@ describe("io helpers", () => {
 
 describe("commands", () => {
   test("help, version and usage errors", async () => {
-    expect((await run(["help"])).out).toContain("ppu-ocria-nano - OCRia-nano-1");
+    expect((await run(["help"])).out).toContain("ppu-ocria-nano - OCRia-nano on the command line");
     expect((await run(["--version"])).out).toMatch(/^\d+\.\d+\.\d+/);
     expect((await run(["frobnicate"])).code).toBe(2);
     expect((await run(["--no-such-flag"])).code).toBe(2);

@@ -86,6 +86,18 @@ OCRIA_DUMP=1 /tmp/lp-target/release/examples/ocria_parse_dump "$MODELS" "$ORT" \
 gzip -9 -n -f tests/fixtures/golden/ocr/*.json tests/fixtures/golden/parse/*.json
 ```
 
+Four more pages reach OCR paths the shared fixtures do not: the second
+detection pass for small print, a turned page read upside down, a rejected
+quarter-turn retry, and a table of symbols. Their PNGs and OCR goldens are in
+`tests/fixtures/golden/extra/ocr/`, and `tests/ocria/ocr-extra.test.ts` checks
+them. The PNGs are fixed inputs: re-record their goldens, never redraw them.
+
+```sh
+OCRIA_DUMP=1 /tmp/lp-target/release/examples/ocria_dump "$MODELS" "$ORT" \
+  tests/fixtures/golden/extra/ocr tests/fixtures/golden/extra/ocr/*.png
+gzip -9 -n -f tests/fixtures/golden/extra/ocr/*.json
+```
+
 `locked.pdf` needs a password and is skipped. The PDF fixtures use the host's
 Arial, Times New Roman and Courier New from `/System/Library/Fonts/Supplemental`
 (see `tests/ocria/pdf-golden.ts`).

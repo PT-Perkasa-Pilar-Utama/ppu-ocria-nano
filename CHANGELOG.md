@@ -28,6 +28,8 @@ Output changes for most pages, because the models and LiteParse changed.
   bookmark headings, soft hyphens in blocks, and plain lines instead of
   ` ```text ` fences for pages without layout.
 - The PDF playground preview renders each page with pdfium.
+- The web build skips the second detection pass, as LiteParse's WebAssembly
+  build does, so small print can read differently in a browser than in Node.
 
 ### Added
 

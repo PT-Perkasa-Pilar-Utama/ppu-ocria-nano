@@ -56,7 +56,7 @@ await service.destroy();
 ## What It Does
 
 - **The whole page.** One `convert()` call detects lines, routes each line to its script's recognizer (Latin, CJK, Arabic and Hebrew, or about 17 other scripts), turns sideways and upside-down pages, removes small tilts, finds tables with LayoutNet, and writes markdown with headings, lists, tables and code.
-- **The same output as LiteParse.** For every test image and PDF, each stage gives the values LiteParse 2.23.3 computes, and the markdown is identical.
+- **The same output as LiteParse.** For every test image and PDF, each stage gives the values LiteParse 2.23.3 computes, and the markdown is identical. LayoutNet's class probabilities come from ONNX Runtime and match to within 2e-5.
 - **Small.** About 7 MB of OCR models load at start, plus 27 MB for LayoutNet. The CJK, RTL and world recognizers (4.7 to 11 MB each) load on the first line that needs them.
 - **Every stage public.** `detect()` and `recognize()` run the OCR stage alone. LiteParse's later stages (OCR merge, projection, LayoutNet, blocks, markdown, JSON and text output) are exported functions you can call on `page.parsed`.
 - **TypeScript**, with full type definitions.
@@ -235,6 +235,8 @@ const page = await service.convert(await file.arrayBuffer());
 ```
 
 The models download from the pinned URLs, or from the sources in `models`.
+
+The web build skips the second detection pass for pages of small print, as LiteParse's WebAssembly build does, because its 3200-pixel detector input does not fit a browser tab's memory. On such pages the browser can read fewer small lines than Node.
 
 ### Web Workers
 

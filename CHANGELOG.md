@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 OCRia-nano v1.5.0 through a TypeScript port of LiteParse crates-v2.23.3.
 Output changes for most pages, because the models and LiteParse changed.
+
+### Added
+
+- `outline` in the JSON result (the PDF's bookmarks).
+- The LayoutNet stages as exported functions: `markOcrLayoutInputs`,
+  `projectWithSignals` and `runLayoutModel`.
+- `auto_upright_turns` on pages.
 
 ### Changed
 
@@ -30,13 +39,6 @@ Output changes for most pages, because the models and LiteParse changed.
 - The PDF playground preview renders each page with pdfium.
 - The web build skips the second detection pass, as LiteParse's WebAssembly
   build does, so small print can read differently in a browser than in Node.
-
-### Added
-
-- `outline` in the JSON result (the PDF's bookmarks).
-- The LayoutNet stages as exported functions: `markOcrLayoutInputs`,
-  `projectWithSignals` and `runLayoutModel`.
-- `auto_upright_turns` on pages.
 
 ## [0.1.0] - 2026-11-25
 

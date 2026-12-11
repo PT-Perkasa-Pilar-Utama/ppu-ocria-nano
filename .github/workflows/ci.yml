@@ -166,7 +166,7 @@ jobs:
       - name: Run golden tests
         env:
           OCRIA_EXACT_OCR: "1"
-        run: bun test ./tests/ocria ./tests/pdf-entry.test.ts ./tests/service.test.ts
+        run: bun run test ./tests/ocria ./tests/pdf-entry.test.ts ./tests/service.test.ts
 
   sca:
     name: SCA (dependency vulnerabilities)

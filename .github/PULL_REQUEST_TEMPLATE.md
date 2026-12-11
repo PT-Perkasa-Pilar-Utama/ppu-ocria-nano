@@ -42,7 +42,7 @@ note whether accuracy is preserved on the receipt sample.
 
 ### Checklist
 
-- [ ] Tests pass locally (`bun test`)
+- [ ] Tests pass locally (`bun run test`)
 - [ ] Types are clean (`bun run type-check`)
 - [ ] Lint + format are clean (`bun run lint` and `bun run fmt`)
 - [ ] Benchmark run if this touches the hot path (`bun run bench/index.bench.ts`)

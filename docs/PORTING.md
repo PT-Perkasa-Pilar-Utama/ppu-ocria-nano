@@ -11,7 +11,7 @@ upstream sync to a diff of the Rust.
   becomes `src/ocria/markdown-layout/tables/`.
 - Each file has a third header line that names its source, for example
   `// Port of liteparse crates/liteparse/src/projection.rs (crates-v2.23.3, Apache-2.0).`
-- A file holds at most 300 lines of code (oxlint `max-lines`). Split a large
+- A file holds at most 300 lines of code (lint rule `max-lines`). Split a large
   Rust file into files named for their function groups.
 - Name functions and types after the Rust ones in camelCase
   (`merge_ocr_results` becomes `mergeOcrResults`), so a search for the Rust

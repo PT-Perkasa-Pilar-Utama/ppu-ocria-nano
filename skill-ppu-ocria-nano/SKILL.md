@@ -82,7 +82,7 @@ Boxes are in points, not pixels. Convert with `dpi / 72`.
   `service.models.layout`), `resegmentByModelBlocks`, `documentSignals`,
   `extractBlocks`, `renderPageMarkdown`, `layoutBlocks`,
   `rotateBackOcrDeskew`, `formatJson`, `formatText`. `parseImage(models, rgb,
-options)` composes them for one image; `service.models` gives the loaded
+  options)` composes them for one image; `service.models` gives the loaded
   engine and LayoutNet.
 - `formatJson(pages.map((p) => p.parsed))` writes LiteParse's JSON, the same
   as `lit parse --format json`.
